@@ -225,6 +225,66 @@ Están en `src/data/levantamiento/manifest.json` y `ASSETS-CREDITS.md`.
     semilla de su fachada. La tanda se mide con la caja estricta de la zona.
     Seis edificios del final de la lista vieja se corrieron de todos modos
     (los asienta otro paso después); al ampliar otra zona, usar `tanda: 3`.
+- **Carrera 49 (Venezuela) y Carrera 52 (Carabobo)** (30 nov., tanda 3):
+  zonas `carrera-49` (Calle 93 → 90) y `carrera-52-norte`, `-centro` y
+  `-sur` (Calle 94 → 89; tres cajas que siguen la curva de la Carabobo).
+  - Levantamiento en `src/data/levantamiento/carrera-49.json` (66 de 67
+    predios; el de la esquina con la 92 ya estaba en `calle-92-este.json`) y
+    `carrera-52.json` (58 de 65). En las carreras cada predio lleva `z0`–`z1`
+    (su frente) y `x` (la línea de fachada). En el juego salen con su fachada
+    66 de 66 y 55 de 58 (los otros tres caen en lotes que no son
+    residenciales).
+  - La 49 entre la 93 y la 92 es comercial: restaurantes, tienda de ropa con
+    maniquíes, kioscos y bares con terraza; de la 92 a la 90 son casas de dos
+    a cuatro pisos, muchas con escalera exterior. La Carabobo al norte de la
+    Transversal 92A es angosta, de casas de tres y cuatro pisos de bloque gris
+    y repello; al sur va en talud y con separador de árboles grandes.
+  - Al oriente de la Carabobo, entre la Calle 91 y la 89, no hay casas: es un
+    lote arborizado con seto, muro y canchas. El catastro lo deja vacío y el
+    levantamiento siembra dos filas de árboles detrás del andén
+    (`calle.elementos` de `carrera-52.json`).
+  - **Pasadas por tanda** (`pasadaCatastro` en `sim/cityLayout.js`): desde la
+    tanda 3, las construcciones del catastro se colocan tanda por tanda. Un
+    lote que cae en una zona vieja y en una nueva ya no mete edificios en medio
+    de la lista. Las tandas 1 y 2 comparten la pasada 0 para no mover lo
+    publicado.
+  - Fuera de las zonas nuevas, los edificios conservan su posición y la
+    semilla de su fachada. Cambian ocho edificios del final de la lista (los
+    asienta otro paso, como en la tanda 2), sus escalones y seis vendedores
+    ambulantes de la Calle 92. Los locales con nombre, las discotecas y los
+    servicios quedan donde estaban.
+  - Las carreras no tienen elementos de calle observados (salvo los árboles):
+    sus andenes conservan la utilería (`placeCalleLevantamiento` solo limpia
+    la franja de la Carrera 49A del parque).
+- **Carrera 49 y Carabobo al sur** (30 nov., tanda 4): zonas `carrera-49-t4a`
+  a `t4d` (Calle 90 → 86, y la cuadra oriental hasta cerca de la 85) y
+  `carrera-52-t4a` a `t4e` (Calle 89 → esquina de la 82); cajas que siguen la
+  curva de cada carrera.
+  - Levantamiento en `src/data/levantamiento/carrera-49-sur.json` (51 de 63
+    predios observados) y `carrera-52-sur.json` (40 de 50). Imágenes de
+    Street View de sep. 2025, salvo tres predios junto a la Calle 86 que solo
+    tienen imagen de ago. 2013 (lo dice su nota).
+  - La 49 entre la 90 y la 89 tiene muros de contención con murales y casas
+    retiradas arriba; entre la 88 y la 86 hay talleres, un comedor de
+    almuerzos, repuestos y casas de tres pisos de ladrillo y repello. Entre la
+    88 y la 87, al occidente, el catastro voltea los lotes hacia la calle de
+    atrás: la carrera ve sus culatas (pendiente).
+  - Al occidente de la 49, al sur de la Calle 86, la caja cubre un parque con
+    árboles grandes, un kiosco y una caseta, junto a las canchas: sus casas
+    inventadas desaparecen y el levantamiento siembra diez árboles
+    (`calle.elementos` de `carrera-49-sur.json`).
+  - La Carabobo al sur de la 89 tiene un colegio y un talud arborizado al
+    oriente (dos filas de árboles en `calle.elementos`, apartadas de la
+    entrada de la talabartería); entre la 86 y la 85, casas con antejardín y
+    garaje; de la 85 a la 83, casas en lo alto de un talud ajardinado; y casas
+    viejas de tapia y teja junto a la 83. En la esquina de la 86 hay un edificio
+    en obra negra.
+  - Fuera de las zonas nuevas cambian quince edificios del final de la lista
+    (y sus escalones), unas pocas casas viejas que pisan los lotes del borde de
+    las cajas y unos quince vendedores ambulantes (su sorteo gasta otros
+    intentos). Los locales con nombre, las discotecas, los servicios, los
+    lugares y los carros parqueados quedan iguales.
+
 
 ### Puente de la Madre Laura (30 nov.)
 
@@ -281,6 +341,8 @@ prendas en la mano (2).
 ### Pendiente
 
 - **Calle 92:** faltan 30 predios por observar entre la Carrera 51 y la 50 (los tapados por árboles o por el separador) y 10 entre la 49 y la 46.
+- **Carabobo:** faltan 7 predios de la tanda 3 (tapados por los árboles del separador o en talud) y 10 de la tanda 4 (entre ellos la torre de la Calle 89 y varias casas del talud entre la 85 y la 83).
+- **Carreras:** faltan 12 predios de la Carrera 49 sur. Al occidente de la 49, entre la Calle 88 y la 87, el catastro orienta los lotes hacia la calle de atrás (habría que voltearlos en `catastro.mjs`). La Carrera 49 sigue hacia el sur hasta la Calle 81 y la Carabobo hasta la 79 (tanda 5).
 - **Peatones:** la red de andenes no tiene el cruce de la Calle 93 con la Carrera 49A (OSM sí tiene la cebra). Por eso muchas casas de la 49A quedan a más de 220 m de ruta desde el parque. La prueba de destinos pide ahora que llegue al menos la mitad.
 
 - **Ampliar el catastro a más zonas.** Hay que revisar en cada una los

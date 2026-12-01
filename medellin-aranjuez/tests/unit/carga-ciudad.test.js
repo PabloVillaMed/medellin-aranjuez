@@ -101,28 +101,36 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // utilería y las colisiones de esa zona; el resto del mapa es idéntico.)
 // El viaducto de la Madre Laura quita los postes de redes, las alcantarillas
 // y un paradero de sus vías, tumba las casas que quedaban en el cauce del río
-// y suma sus barreras y pilas a las colisiones.
+// y suma sus barreras y pilas a las colisiones. La Carrera 49 y la Carabobo
+// (tanda 3) cambian sus zonas (con dos filas de árboles en el lote arborizado
+// de la Carabobo), ocho edificios del final de la lista (su
+// fachada y sus escalones) y seis vendedores ambulantes de la Calle 92.
+// La tanda 4 (Carrera 49 de la Calle 90 a la 86 y Carabobo de la 89 a la 82)
+// cambia sus zonas (con los árboles del talud de la Carabobo), quince edificios
+// del final de la lista (y sus escalones), las casas viejas que pisan los lotes
+// del borde de sus cajas y unos quince vendedores ambulantes (su sorteo gasta
+// otros intentos); carros, lugares y metro iguales.
 const EXPECTED = {
   4: {
-    all: '177b5e5f583db860',
-    counts: [15932, 20945, 260],
-    buildings: 'ca5c9cea16566b71',
-    props: '345f0a4269152f22',
+    all: '9b24338ce75e92f6',
+    counts: [16278, 20724, 260],
+    buildings: '7c8d305bf4f15105',
+    props: 'd3f89f19b9528cb6',
     parkedVehicles: 'd3be160c893ddd3e',
     blocks: '7235efc8f8b15c92',
     pois: '9128ba9dab3b48ab',
-    collision: '015bb4210d78d2bc',
+    collision: 'a7181e3146dbf8b9',
     metro: '8ef5eeef08119bb0',
   },
   7: {
-    all: '59f1589996635b27',
-    counts: [15956, 21342, 255],
-    buildings: 'ddef125223b34094',
-    props: '5ab54ffc2b1be050',
+    all: 'dd0528b12d49c4ce',
+    counts: [16271, 21153, 255],
+    buildings: 'ca8344e090240e0a',
+    props: 'c0e0739f531f449e',
     parkedVehicles: '9403bda2fe8f8a13',
     blocks: '7235efc8f8b15c92',
     pois: '8fe2228e1e02b2da',
-    collision: 'a82c1751a2330e51',
+    collision: '32a4cd0202e809b6',
     metro: '8ef5eeef08119bb0',
   },
 };
