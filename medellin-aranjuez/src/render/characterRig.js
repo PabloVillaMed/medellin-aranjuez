@@ -38,6 +38,7 @@ import { assets } from './assets.js';
 import { registerAssets } from './assetManifest.js';
 import { ProceduralRig, randomLook as proceduralLook, PLAYER_LOOK as PROCEDURAL_PLAYER, buildWeaponMesh } from './proceduralRig.js';
 import { weaponModel } from './weaponModels.js';
+import { holdAs } from '../sim/weapons.js';
 import { skipWhenStill } from './staticScene.js';
 import { applyOutfit } from './outfit.js';
 import { pintaDiaria } from '../sim/ropa.js';
@@ -152,6 +153,14 @@ export const AVATARS = {
     { id: 'civil-f2', gender: 'f' },
     { id: 'civil-f3', gender: 'f' },
     { id: 'civil-f4', gender: 'f' },
+    { id: 'civil-m5', gender: 'm' },
+    { id: 'civil-m6', gender: 'm' },
+    { id: 'civil-m7', gender: 'm' },
+    { id: 'civil-m8', gender: 'm' },
+    { id: 'civil-f5', gender: 'f' },
+    { id: 'civil-f6', gender: 'f' },
+    { id: 'civil-f7', gender: 'f' },
+    { id: 'civil-f8', gender: 'f' },
   ],
   police: [
     { id: 'policia-1', gender: 'm' },
@@ -450,6 +459,13 @@ function measureSeat(rig) {
 // la columna inclinada hacia delante y una columna de pie lo echaba para atrás.
 const UPPER = /^Bip01_(Neck|Head|[LR]_(Clavicle|UpperArm|Forearm|Hand|Finger\d+))$/;
 
+/**
+ * Inclinación del cuerpo al correr (ajustables): desde `from` m/s crece `perMs`
+ * rad por m/s hasta `max`; la aceleración suma `perAccel` rad por m/s², con
+ * topes `fwd` (arrancando) y `back` (frenando); rapidez de la mezcla `rate`.
+ */
+export const RUN_LEAN = { from: 2.4, perMs: 0.03, max: 0.13, perAccel: 0.012, fwd: 0.07, back: 0.05, rate: 6 };
+
 // Nodos de la mezcla de locomoción: [ranura, velocidad en el juego (m/s)].
 const LOCO = [
   ['walk', 1.35],
@@ -584,6 +600,7 @@ export class SkinnedRig {
     }
     this.weaponMesh = null;
     this.weaponId = null;
+    this.holdId = null;
     this.aimBlend = 0;
     this.punchTimer = 0;
     this.deadBlend = 0;
@@ -621,6 +638,8 @@ export class SkinnedRig {
   setWeapon(id) {
     if (id === this.weaponId) return;
     this.weaponId = id;
+    // Agarre: el revólver como la pistola, la navaja como el machete.
+    this.holdId = holdAs(id);
     this._poseDirty = true; // (personaje congelado: el arma nueva necesita sus matrices)
     if (this.weaponMesh) this.weaponMount.remove(this.weaponMesh);
     // Modelo real (o procedural de respaldo) con el cañón en -Z y la
@@ -918,7 +937,13 @@ export class SkinnedRig {
     this.deadBlend = damp(this.deadBlend, dead ? 1 : 0, 6, dt);
     const seatW = st.seatW;
     this.driveBlend = seatW ?? damp(this.driveBlend, driving ? 1 : 0, 10, dt);
-    this.lean = damp(this.lean, speed > 5.5 ? 0.12 : 0, 5, dt);
+    // Inclinación al correr: crece con la rapidez (antes saltaba de 0 a 0,12 rad
+    // a 5,5 m/s) y con la aceleración: adelante al arrancar, atrás al frenar.
+    const acel = dt > 1e-4 ? (realSpeed - (this._prevSpeed ?? realSpeed)) / dt : 0;
+    this._prevSpeed = realSpeed;
+    this.acel = damp(this.acel ?? 0, clamp(acel, -12, 12), 6, dt);
+    const leanT = onFoot ? clamp((speed - RUN_LEAN.from) * RUN_LEAN.perMs, 0, RUN_LEAN.max) + clamp(this.acel * RUN_LEAN.perAccel, -RUN_LEAN.back, RUN_LEAN.fwd) : 0;
+    this.lean = damp(this.lean, leanT, RUN_LEAN.rate, dt);
     if (this.punchTimer > 0) this.punchTimer -= dt;
     this._updateLayers(dt, st, moving, dead || air || !!st.aiming || crouch, dead);
 
@@ -1190,11 +1215,11 @@ export class SkinnedRig {
     if (!B.Bip01_R_UpperArm) return;
     const { fwd, right } = this._frame(pitch);
     const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
-    const twoHanded = this.weaponId && !['pistol', 'machete', 'fists'].includes(this.weaponId);
+    const twoHanded = this.holdId && !['pistol', 'machete', 'fists'].includes(this.holdId);
     // Torso y cabeza acompañan la mira arriba/abajo. Con arma larga el torso
     // además gira a la derecha (hombro izquierdo adelante) para que la mano
     // izquierda alcance el guardamanos; la cabeza compensa el giro.
-    const twist = twoHanded ? (this.weaponId === 'smg' ? 0.3 : 0.45) * w : 0;
+    const twist = twoHanded ? (this.holdId === 'smg' ? 0.3 : 0.45) * w : 0;
     if (B.Bip01_Spine1) {
       _q.setFromAxisAngle(right, pitch * 0.35 * w);
       if (twist) _q.premultiply(_qt.setFromAxisAngle(Y_AXIS, -twist));
@@ -1212,7 +1237,7 @@ export class SkinnedRig {
     let gripL;
     if (twoHanded) {
       // Culata al hombro derecho, mano izquierda en el guardamanos.
-      gripR = shR.clone().addScaledVector(fwd, this.weaponId === 'smg' ? 0.26 : 0.21).addScaledVector(up, -0.01).addScaledVector(right, 0.01);
+      gripR = shR.clone().addScaledVector(fwd, this.holdId === 'smg' ? 0.26 : 0.21).addScaledVector(up, -0.01).addScaledVector(right, 0.01);
       const lh = this.weaponMesh?.userData.leftHand;
       if (lh && this.tpl.grip) {
         // Mano izquierda donde la pide el modelo ("mano_izq"): origen del arma
@@ -1223,7 +1248,7 @@ export class SkinnedRig {
         gripL = gripR.clone().add(_v.copy(this.tpl.grip.p).applyQuaternion(hq)).add(_v.copy(lh).applyQuaternion(wq));
         gripL.addScaledVector(up, -0.03).addScaledVector(right, -0.03);
       } else {
-        gripL = gripR.clone().addScaledVector(fwd, this.weaponId === 'smg' ? 0.2 : 0.32).addScaledVector(up, 0.02).addScaledVector(right, -0.02);
+        gripL = gripR.clone().addScaledVector(fwd, this.holdId === 'smg' ? 0.2 : 0.32).addScaledVector(up, 0.02).addScaledVector(right, -0.02);
       }
     } else {
       // Pistola a dos manos, brazos extendidos al frente.
@@ -1239,7 +1264,7 @@ export class SkinnedRig {
       const hq = wq.multiply(this.tpl.grip.q.clone().invert());
       setWorldQuat(B.Bip01_R_Hand, hq, w);
     }
-    if (this.weaponId && this.weaponId !== 'machete') {
+    if (this.holdId && this.holdId !== 'machete') {
       ik2(B.Bip01_L_UpperArm, B.Bip01_L_Forearm, B.Bip01_L_Hand, gripL, poleL, w);
     }
   }
@@ -1252,7 +1277,7 @@ export class SkinnedRig {
     const { flat, right } = this._frame();
     const sh = B.Bip01_R_UpperArm.getWorldPosition(new THREE.Vector3());
     let target;
-    if (this.weaponId === 'machete') {
+    if (this.holdId === 'machete') {
       // Machetazo: de arriba-atrás a adelante-abajo.
       const ang = lerp(2.3, -0.5, t);
       target = sh.clone().addScaledVector(flat, Math.cos(ang) * 0.5).add(new THREE.Vector3(0, Math.sin(ang) * 0.5, 0));
@@ -1515,7 +1540,7 @@ export class SkinnedRig {
     this.rendered = this.frame;
     this.root.updateMatrixWorld(true);
     const armed = this.weaponMesh && this.tpl.grip;
-    const id = armed ? this.weaponId : 'fists';
+    const id = armed ? this.holdId : 'fists';
     const P = FP_POSES[id] ?? FP_POSES.pistol;
     const q = camera.quaternion;
     const right = FPT.r.set(1, 0, 0).applyQuaternion(q);
@@ -1533,7 +1558,17 @@ export class SkinnedRig {
     let z = lerp(P.hip[2], P.ads[2], a) - fp.kickBack - r * FP_RETRACT_BACK;
     // El retroceso y la pared levantan la punta; el vaivén la gira un poco.
     let tilt = fp.kickPitch + r * FP_RETRACT_TILT;
-    const turn = -fp.swayX * 2.5;
+    let turn = -fp.swayX * 2.5;
+    // Corriendo sin apuntar: el arma baja, se recoge y se ladea hacia adentro (los puños no).
+    const run = armed && id !== 'fists' ? (fp.run ?? 0) * (1 - a) : 0;
+    if (run > 0.001) {
+      const larga = !['pistol', 'machete'].includes(id);
+      x -= run * (larga ? 0.04 : 0.02);
+      y -= run * (larga ? 0.06 : 0.045);
+      z -= run * 0.04;
+      tilt -= run * (larga ? 0.55 : 0.38);
+      turn += run * (larga ? 0.5 : 0.3);
+    }
     if (id === 'machete') {
       tilt += t > 0 ? lerp(1.3, -0.8, t) : 0.3 * (1 - a) + 0.6 * a;
       x += t > 0 ? lerp(0.06, -0.16, t) : 0;
