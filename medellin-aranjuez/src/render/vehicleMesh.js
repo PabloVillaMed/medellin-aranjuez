@@ -803,6 +803,7 @@ export class VehicleView {
     // Inclinación (rad, + hunde el lado izquierdo) con el peso del que se sube o
     // se baja (game/boarding.js): en moto se inclina toda; en carro, la carrocería.
     this.boardTilt = 0;
+    this.apoyoTilt = 0; // ladeo de la moto parada con el pie en el piso (sync)
     const tpl = opts.procedural ? null : modelTemplate(type, this.variant);
     this.fromModel = !!tpl;
     if (tpl) this._buildFromModel(tpl, opts);
@@ -1245,6 +1246,15 @@ export class VehicleView {
 
   /** Sincroniza con el estado de la simulación. */
   sync(v, dt, night, siren = false) {
+    // Parado con el pie en el piso, el piloto ladea la moto hacia ese pie
+    // (characterRig._rideMoto escribe ride.apoyo en rad; si deja de escribirlo, vuelve a 0).
+    const rideA = this.group.userData.ride;
+    if (rideA) {
+      const vivo = (rideA.apoyoVivo ?? 0) > 0;
+      if (vivo) rideA.apoyoVivo--;
+      const t = vivo ? (rideA.apoyo ?? 0) : 0;
+      this.apoyoTilt += (t - this.apoyoTilt) * (1 - Math.exp(-4 * dt));
+    }
     this._fitGround(v, dt);
     if (this.doorAnim) this._stepDoor(dt);
     for (const w of this.wheels) w.rotation.x = -v.wheelSpin;
@@ -1361,7 +1371,7 @@ export class VehicleView {
       const oz = zp * (1 - Math.cos(wh));
       g.position.set(v.x + oz * sn, y0 + zp * Math.sin(wh), v.z + oz * c);
     } else g.position.set(v.x, y0, v.z);
-    const lean = (v.lean ?? 0) + (moto ? this.boardTilt : 0);
+    const lean = (v.lean ?? 0) + (moto ? this.boardTilt + this.apoyoTilt : 0);
     const e = F.e;
     F.qa.setFromEuler(e.set(pitch + wh, v.heading, roll + lean));
     const bp = v.bodyPitch ?? 0;
