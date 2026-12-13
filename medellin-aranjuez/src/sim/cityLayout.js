@@ -10,6 +10,8 @@ import CATASTRO from '../data/catastro.json';
 import ZONAS_CATASTRO from '../data/levantamiento/zonas.json';
 import { PREDIOS, ZONAS as LEVANTAMIENTO_ZONAS, atributosPredio } from './levantamiento.js';
 import { colocarPublicidad } from './publicidad.js';
+import { enGimnasio, gimnasioParque } from './gimnasioParque.js';
+import { canchaParque, enCancha } from './canchaParque.js';
 import { placeManzanaSanNicolas } from './manzanaSanNicolas.js';
 import { FRANJAS, MAPA, GRID, NIVEL_COMPLETO, addWalkable, bordesNivel, calzadaNueva, clearWalkables, insideMap, nivelMapa, onRoad as onRoadCheck, roadAt, terrainHeight, viaductoCaminable } from './terrain.js';
 import { esDelViaducto } from './viaducto.js';
@@ -213,6 +215,28 @@ function generar(seed) {
   for (const p of colocarPublicidad(city)) {
     city.props.push(p);
     addPropCollider(city, p);
+  }
+  // El gimnasio al aire libre junto al tótem (v3.14, sim/gimnasioParque.js):
+  // quita las matas que quedan debajo del caucho y queda como lugar del mapa.
+  const gim = gimnasioParque(city);
+  if (gim) {
+    const fuera = new Set(gim.quitar);
+    delete gim.quitar;
+    if (fuera.size) city.props = city.props.filter((p) => !fuera.has(p));
+    city.props.push(gim);
+    addPropCollider(city, gim);
+    city.pois.push({ radius: 4, id: 'gimnasioParque', name: 'Gimnasio al aire libre', desc: 'Máquinas para hacer ejercicio gratis detrás del muro de grama, en la esquina del parque junto al tótem.', type: 'landmark', x: gim.x, z: gim.z });
+  }
+  // La cancha mallada de la esquina norte, al pie de la segunda rampa de la
+  // estación (v3.14, sim/canchaParque.js): lo que quede adentro sale.
+  const cancha = canchaParque(city);
+  if (cancha) {
+    const fuera = new Set(cancha.quitar);
+    delete cancha.quitar;
+    if (fuera.size) city.props = city.props.filter((p) => !fuera.has(p));
+    city.props.push(cancha);
+    addPropCollider(city, cancha);
+    city.pois.push({ radius: 7, id: 'canchaParque', name: 'Cancha mallada del parque', desc: 'Placa de microfútbol con muro turquesa y malla alta, al pie de la rampa de la estación del Metroplús.', type: 'landmark', x: cancha.x, z: cancha.z });
   }
   // Troncos dibujados, solo para el jugador y la cámara (CAM-01: sim/arboles.js).
   city.troncos = troncosJugador(city);
@@ -1171,9 +1195,13 @@ const ESTACION_METROPLUS = {
   // (Un poco más chica que la de vidrio: entre ella y la punta del andén se pasa a la rampa.)
   taquilla: [20.2, 23.2, -2, 0],
 };
+/** Segunda rampa (punta -s): de la punta del andén (0,92) al pie, que se ajusta al piso de esa esquina. */
+const RAMPA_NORTE = { s: [-33, -24], t: [-2, -0.2], y0: 0.92 };
 const ESTACIONES = [
   // Parque de Aranjuez: la huella de OSM es su edificio (se reemplaza por el modelo).
-  { ...ESTACION_METROPLUS, osm: 'w935436260' },
+  // Tiene rampa por las dos puntas (v3.14): la segunda baja por la punta del
+  // norte, hacia la cancha mallada (render: rampa_estacion.glb).
+  { ...ESTACION_METROPLUS, osm: 'w935436260', rampa2: RAMPA_NORTE },
   // Berlín (franja oriental, Carrera 45): en el separador entre los dos carriles
   // del Metroplús, el andén del lado del carril hacia el sur.
   { ...ESTACION_METROPLUS, osm: 'w935815213', mediana: true },
@@ -1298,6 +1326,15 @@ function placeEstaciones(city, estaciones = ESTACIONES) {
     });
     const [a0, a1, b0, b1] = e.anden;
     const cajas = [];
+    // Segunda rampa: el pie (alto en el marco del modelo) queda en el piso de
+    // esa esquina; la losa va derecha de la punta del andén al pie.
+    const R2 = e.rampa2 ? { ...e.rampa2 } : null;
+    if (R2) {
+      const tR2 = (R2.t[0] + R2.t[1]) / 2;
+      const suelo = sueloEstacion(O.x + u.x * R2.s[0] + v.x * tR2, O.z + u.z * R2.s[0] + v.z * tR2);
+      R2.pie = Math.max(-1, Math.min(0.6, 0.02 + (suelo - A.Y(R2.s[0], 0)) / Math.cos(A.pitch)));
+      R2.h = (s) => R2.y0 + ((R2.s[1] - s) / (R2.s[1] - R2.s[0])) * (R2.pie - R2.y0);
+    }
     // Cuerpo del andén por tramos de 4 m (su tope sigue la pendiente): desde la
     // calle no se sube de un paso; parado encima, no estorba.
     for (let s = a0; s < a1 - 1e-6; s += 4) {
@@ -1309,7 +1346,7 @@ function placeEstaciones(city, estaciones = ESTACIONES) {
     const alto = (s) => A.Y(s, e.techo);
     cajas.push(caja(a0, a1, b0 - 0.05, b0 + 0.08, A.Y(a0, 0), alto(a1)));
     cajas.push(caja(a0, a1, b1 - 0.1, b1 + 0.05, A.Y(a0, 0), alto(a1)));
-    cajas.push(caja(a0 - 0.05, a0 + 0.1, b0, b1, A.Y(a0, 0), alto(a0)));
+    if (!R2) cajas.push(caja(a0 - 0.05, a0 + 0.1, b0, b1, A.Y(a0, 0), alto(a0)));
     const [q0, q1, r0, r1] = e.taquilla;
     cajas.push(caja(q0, q1, r0, r1, A.Y(q0, 0), alto(q1)));
     // Barandas de la rampa (a los dos lados; se entra por la punta de abajo).
@@ -1318,14 +1355,24 @@ function placeEstaciones(city, estaciones = ESTACIONES) {
     cajas.push(caja(R.s[0] + 0.4, R.s[1] - 0.3, R.t[1], R.t[1] + 0.12, A.Y(R.s[1], 0) - 1, A.Y(R.s[0], R.y[0] + 1.1)));
     // Punta del andén junto a la rampa (del lado del bus): baranda.
     cajas.push(caja(a1, a1 + 0.12, R.t[1] + 0.12, b1, A.Y(a1, 0), A.Y(a1, e.piso + 1.1)));
+    if (R2) {
+      // La segunda rampa: barandas a los lados y la de la punta del andén (el resto del ancho).
+      const top = A.Y(R2.s[1], R2.y0 + 1.1);
+      const bajo = A.Y(R2.s[0], R2.pie) - 1;
+      cajas.push(caja(R2.s[0] + 0.3, R2.s[1] - 0.4, R2.t[0] - 0.12, R2.t[0], bajo, top));
+      cajas.push(caja(R2.s[0] + 0.3, R2.s[1] - 0.4, R2.t[1], R2.t[1] + 0.12, bajo, top));
+      cajas.push(caja(a0 - 0.12, a0, R2.t[1] + 0.12, b1, A.Y(a0, 0), A.Y(a0, e.piso + 1.1)));
+    }
     const estacion = { type: e.type, x: f.x, z: f.z, y: A.y0, pitch: A.pitch, rot, collider: { cajas, obb: [f.x, f.z, f.ux, f.uz, f.hu, f.hv] }, survey: true };
     if (e.mediana) estacion.osm = e.osm;
+    if (R2) estacion.rampa2 = { s: R2.s, t: R2.t, y0: R2.y0, pie: +R2.pie.toFixed(3) };
+    const s0 = R2 ? R2.s[0] : a0;
     // Corrida sobre el andén: la gente pasa por detrás (sim/pedNav.js rodearEstaciones).
-    if (f.corrida) estacion.rodeo = { s: [a0 - 3.5, R.s[1] + 3.5], t: [b0 - 0.5, b1 + 1.5], atras: R.t[0] - 0.8 };
+    if (f.corrida) estacion.rodeo = { s: [s0 - 3.5, R.s[1] + 3.5], t: [b0 - 0.5, b1 + 1.5], atras: R.t[0] - 0.8 };
     city.props.push(estacion);
     // Piso caminable: el andén y la rampa.
     const esq = [];
-    for (const [s, t] of [[a0, b0], [a0, b1], [R.s[1], b0], [R.s[1], b1]]) esq.push([O.x + u.x * s + v.x * t, O.z + u.z * s + v.z * t]);
+    for (const [s, t] of [[s0, b0], [s0, b1], [R.s[1], b0], [R.s[1], b1]]) esq.push([O.x + u.x * s + v.x * t, O.z + u.z * s + v.z * t]);
     addWalkable({
       minX: Math.min(...esq.map((p) => p[0])),
       maxX: Math.max(...esq.map((p) => p[0])),
@@ -1340,6 +1387,7 @@ function placeEstaciones(city, estaciones = ESTACIONES) {
         const t = dx * v.x + dz * v.z;
         if (s >= a0 && s <= a1 && t >= b0 && t <= b1) return A.Y(s, e.piso);
         if (s > a1 && s <= R.s[1] && t >= R.t[0] && t <= R.t[1]) return A.Y(s, R.y[0] + ((s - R.s[0]) / (R.s[1] - R.s[0])) * (R.y[1] - R.y[0]));
+        if (R2 && s < a0 && s >= R2.s[0] && t >= R2.t[0] && t <= R2.t[1]) return A.Y(s, R2.h(s));
         return null;
       },
     });
@@ -1363,7 +1411,12 @@ function placeEstaciones(city, estaciones = ESTACIONES) {
       const dx = p.x - f.x;
       const dz = p.z - f.z;
       const m = p.type === 'tree' ? ARBOL_COPA : 0.3;
-      return Math.abs(dx * f.ux + dz * f.uz) < f.hu + m && Math.abs(dz * f.ux - dx * f.uz) < f.hv + m;
+      if (Math.abs(dx * f.ux + dz * f.uz) < f.hu + m && Math.abs(dz * f.ux - dx * f.uz) < f.hv + m) return true;
+      // (Y sobre la segunda rampa.)
+      if (!R2) return false;
+      const s = dx * u.x + dz * u.z;
+      const t = dx * v.x + dz * v.z;
+      return s > R2.s[0] - m && s < a0 && t > R2.t[0] - m && t < R2.t[1] + m;
     });
   }
 }
@@ -1379,11 +1432,12 @@ function despejarEstaciones(city, estaciones = city.props.filter((p) => p.type =
   for (const est of estaciones) {
     const v = { x: Math.sin(est.rot), z: Math.cos(est.rot) };
     const u = { x: v.z, z: -v.x };
+    const s0 = est.rampa2 ? est.rampa2.s[0] : a0;
     quitarProps(city, (p) => {
       if (p === est || p.onRoad || p.x === undefined) return false;
       const s = (p.x - est.x) * u.x + (p.z - est.z) * u.z;
       const t = (p.x - est.x) * v.x + (p.z - est.z) * v.z;
-      return s > a0 - 2 && s < e.rampa.s[1] + 2 && t > b0 - 1.5 && t < b1 + 1.5;
+      return s > s0 - 2 && s < e.rampa.s[1] + 2 && t > b0 - 1.5 && t < b1 + 1.5;
     });
   }
   const quedan = new Set(city.props);
@@ -1439,7 +1493,8 @@ function placeParqueLevantamiento(city) {
       for (let i = 0; i < nx; i++) {
         const x = x0 + i + 0.5;
         const z = z0 + j + 0.5;
-        if (!pointInPoly(x, z, a.poly) || sendero(x, z)) continue;
+        // (El gimnasio al aire libre y la cancha mallada de las esquinas, v3.14, van sin jardinera.)
+        if (!pointInPoly(x, z, a.poly) || sendero(x, z) || enGimnasio(x, z) || enCancha(x, z)) continue;
         es[j * nx + i] = 1;
         celdas.push([i, j]);
       }
@@ -2550,10 +2605,11 @@ export const LOCAL_SPOTS = [
   { id: 'arriero', name: 'Almacén El Arriero', at: [445, -250], street: 'Calle 92', store: 'arriero', desc: 'Sombreros aguadeños, ponchos, camisas de arriero y alpargatas.' },
   { id: 'talabarteria', name: 'Talabartería Jericó', at: [-115, 60], street: 'Carrera 52', store: 'talabarteria', desc: 'Carrieles de cuero hechos a mano, como los de Jericó.' },
   { id: 'silletera', name: 'Artesanías La Silletera', near: ['parque', 18, 22], store: 'silletera', desc: 'Lo paisa a buen precio: sombreros, ponchos, carrieles y alpargatas.' },
-  // Gimnasio de la esquina del Parque de Aranjuez (v3.12), frente al tótem
-  // informativo, del otro lado del carril del Metroplús. El nombre es
-  // inventado (en OpenStreetMap no aparece). `poi`: el tipo del lugar de afuera.
-  { id: 'gimnasio', name: 'Gimnasio El Parque', kind: 'gimnasio', at: [622.2, -388.6], catastro: true, poi: 'service', menu: MENUS_COMERCIO.gimnasio, desc: 'Pesas, trotadoras y rumba aeróbica en la esquina del parque, junto al tótem.' },
+  // Gimnasio de barrio (v3.12; desde la v3.14 más arriba por la Calle 93, la
+  // vía del Metroplús: en la esquina del parque, junto al tótem, lo que hay es
+  // el gimnasio al aire libre, sim/gimnasioParque.js). El nombre es inventado
+  // (en OpenStreetMap no aparece). `poi`: el tipo del lugar de afuera.
+  { id: 'gimnasio', name: 'Gimnasio La 93', kind: 'gimnasio', at: [850.7, -349.3], street: 'Calle 93', poi: 'service', menu: MENUS_COMERCIO.gimnasio, desc: 'Pesas, trotadoras y rumba aeróbica en la Calle 93, por la vía del Metroplús.' },
   // La rumba de la 92 (inventados): discotecas, salsotecas, bares y una fonda
   // a lo largo de la calle, de la Cra. 50C hacia el oriente. `musica`: la
   // emisora que suena adentro (radio.js); de noche se llenan (game/nightlife.js).

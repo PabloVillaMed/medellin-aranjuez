@@ -49,6 +49,20 @@ export const RAMPA = [
   { s: 33.4, t: -1.1 },
 ];
 
+/**
+ * La segunda rampa (la del parque, por la punta -s; sim/cityLayout.js
+ * RAMPA_NORTE): por el lado t < -0,1 de la punta, derecho hacia abajo.
+ */
+export const RAMPA_NORTE = [
+  { s: -22, t: -1.1 },
+  { s: -33.4, t: -1.1 },
+];
+
+/** Rampa por la que llega o se va alguien: la segunda, si la estación la tiene, una de cada dos veces más o menos. */
+export function rampaDe(M, azar) {
+  return M.p.rampa2 && azar < 0.45 ? RAMPA_NORTE : RAMPA;
+}
+
 /** Marco de una estación: ejes y alturas (pura, para las pruebas). */
 export function marcoEstacion(p) {
   const vx = Math.sin(p.rot ?? 0);
@@ -83,6 +97,8 @@ export function marcoEstacion(p) {
 export function pisoEstacion(M, s, t) {
   if (s >= -24 && s <= 24 && t >= -2.1 && t <= 2.13) return M.Y(s, PASAJEROS.piso);
   if (s > 24 && s <= 33.5 && t >= -2.2 && t <= 0) return M.Y(s, 0.92 + ((Math.min(s, 33) - 24) / 9) * (0.02 - 0.92));
+  const R2 = M.p.rampa2;
+  if (R2 && s < -24 && s >= R2.s[0] - 0.5 && t >= -2.2 && t <= 0) return M.Y(s, R2.y0 + ((R2.s[1] - Math.max(s, R2.s[0])) / (R2.s[1] - R2.s[0])) * (R2.pie - R2.y0));
   return null;
 }
 
@@ -215,11 +231,13 @@ export class MetroPasajeros {
 
   /** Llega alguien a esperar: sube por la rampa hasta un sitio libre. */
   _llega(E) {
-    const q = this._persona(E, 33.4, -1.1, 'llega');
+    const rampa = rampaDe(E.M, this.rng.next());
+    const pie = rampa[rampa.length - 1];
+    const q = this._persona(E, pie.s, pie.t, 'llega');
     if (!q) return;
     const s = this.rng.range(PASAJEROS.zona[0], PASAJEROS.zona[1] - 2);
     const t = this.rng.range(-PASAJEROS.zona[2], PASAJEROS.zona[2]);
-    q.ruta = [...RAMPA].reverse().slice(1).concat([{ s, t }]);
+    q.ruta = [...rampa].reverse().slice(1).concat([{ s, t }]);
   }
 
   /** El articulado de la estación: cuando se arrima y para, baja y sube la gente. */
@@ -295,7 +313,7 @@ export class MetroPasajeros {
       q.m.rig.root.visible = false;
       // Del bus al borde, se hace a un lado y se va por la rampa.
       const t2 = B.lado * this.rng.range(0.2, 1.2);
-      q.ruta = [{ s: d.s, t: d.t }, { s: d.s + this.rng.range(-1, 1), t: t2 }, ...RAMPA];
+      q.ruta = [{ s: d.s, t: d.t }, { s: d.s + this.rng.range(-1, 1), t: t2 }, ...rampaDe(E.M, this.rng.next())];
     }
     let k = 0;
     for (const q of E.gente) if (q.estado === 'espera') this._subir(E, q, 1.6 + k++ * 0.45);

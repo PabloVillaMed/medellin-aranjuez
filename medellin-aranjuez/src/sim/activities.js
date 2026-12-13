@@ -1,15 +1,16 @@
 // Actividades cotidianas del barrio (lógica pura, sin three.js): dónde pasan
 // (colgar ropa en los balcones, fumar o hablar por celular recostado a la
 // fachada, barrer el andén, dominó frente a la tienda, lavar la moto, el
-// picadito en la cancha o en una calle tranquila) y la física del balón con
+// picadito en la cancha o en una calle tranquila, el gimnasio del parque) y la física del balón con
 // el partido. game/activities.js las pone en escena cerca del jugador.
 
 import { clamp, dampAngle, yawFromDir } from './math.js';
 import { makeRng } from './rng.js';
 import { facadeLayout } from './facades.js';
+import { puestosGimnasio } from './gimnasioParque.js';
 
 /** Tipos de actividad y cuántas personas ocupa cada una (presupuesto). */
-export const ACTIVITY_COST = { ropa: 1, fumar: 1, celular: 1, barrer: 1, domino: 4, lavar: 1, futbol: 8 };
+export const ACTIVITY_COST = { ropa: 1, fumar: 1, celular: 1, barrer: 1, domino: 4, lavar: 1, futbol: 8, ejercicio: 4 };
 
 // ------------------------------------------------------------------ lugares
 /**
@@ -136,6 +137,12 @@ export function activitySpots(city, { isFree = () => true, layoutOf = facadeLayo
       taken.push({ x: cx, z: cz });
     }
   }
+  // Gimnasio al aire libre de la esquina del parque (v3.14): gente en las máquinas.
+  const gim = (city.props ?? []).find((p) => p.type === 'gimnasioParque');
+  if (gim) out.push({ kind: 'ejercicio', x: gim.x, z: gim.z, yaw: gim.rot, puestos: puestosGimnasio() });
+  // Cancha mallada del parque (v3.14): el picadito, con los arcos de la cancha.
+  const cancha = (city.props ?? []).find((p) => p.type === 'canchaParque');
+  if (cancha) out.push({ kind: 'futbol', ...fieldMatch(cancha.frame, 'porteria'), goalW: 3, goalH: 2 });
   return out;
 }
 

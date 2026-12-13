@@ -156,15 +156,16 @@ describe('comercios a los que se entra', () => {
     expect(MENUS_COMERCIO.gimnasio.map((m) => m.id)).toContain('entrada');
   });
 
-  // El gimnasio va en la construcción del catastro frente al tótem del parque
-  // (del otro lado del carril del Metroplús), no en la casa más cercana de antes.
-  enCiudad('gimnasio (v3.12): frente al tótem del parque, con máquinas, instructor y gente entrenando', () => {
+  // El gimnasio de barrio va más arriba por la Calle 93, la vía del Metroplús
+  // (v3.14): en la esquina del parque, junto al tótem, queda el de aire libre.
+  enCiudad('gimnasio (v3.14): por la Calle 93, lejos del tótem, con máquinas, instructor y gente entrenando', () => {
     const r = byId('gimnasio');
     expect(r).toBeTruthy();
     const b = C.buildings.find((q) => q.local?.id === 'gimnasio');
+    expect(b.local.name).toBe('Gimnasio La 93');
     const totem = C.props.find((p) => p.type === 'totemParque');
     expect(totem).toBeTruthy();
-    expect(Math.hypot(b.frame.x - totem.x, b.frame.z - totem.z)).toBeLessThan(25);
+    expect(Math.hypot(b.frame.x - totem.x, b.frame.z - totem.z)).toBeGreaterThan(100);
     const tipos = new Set(r.items.map((it) => it.t));
     for (const t of ['mostrador', 'trotadora', 'banco', 'mancuernero', 'espejo']) expect(tipos.has(t), t).toBe(true);
     expect(r.spots.tendero[0].instructor).toBe(true);

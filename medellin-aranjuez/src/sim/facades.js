@@ -105,8 +105,8 @@ export const LOCALES = [
   ['Bar El Guaro', 'discoteca', 'Guaracha · Aguardiente · Cerveza'],
   ['Salsoteca Sabor y Son', 'discoteca', 'Salsa · Son · Timba'],
   ['Discoteca Bajo Cero', 'discoteca', 'Reguetón · Dembow · Hasta las 3'],
-  // El gimnasio de la esquina del parque (v3.12, inventado).
-  ['Gimnasio El Parque', 'gimnasio', 'Pesas · Cardio · Rumba aeróbica'],
+  // El gimnasio de la Calle 93 (v3.12; desde la v3.14 por la vía del Metroplús, inventado).
+  ['Gimnasio La 93', 'gimnasio', 'Pesas · Cardio · Rumba aeróbica'],
 ];
 
 /**
