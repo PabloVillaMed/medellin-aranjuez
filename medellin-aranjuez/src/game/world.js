@@ -25,6 +25,10 @@ import { Riders } from './riders.js';
 import { Occupants } from './occupants.js';
 import { looseInput } from '../sim/carOccupants.js';
 
+// Alturas para chocar contra paredes y no contra el piso que se pisa (como sim/playerController.js).
+const ALTURA_PASO = 0.45;
+const ALTURA_CUERPO = 1.8;
+
 let nextId = 1;
 
 /** Vehículo dueño del punto que frena a `s` a `along` m (mismo criterio que obstacleAhead). */
@@ -865,11 +869,12 @@ export class World {
     const ps = player.state;
     const r = choqueJugadorPeaton(ps, s, !(p.empujeT > 0));
     if (!r) return;
-    // Ni el uno ni el otro quedan metidos en una pared.
-    const a = this.city.collision.resolveCircle(s.x, s.z, PED.radius);
+    // Ni el uno ni el otro quedan metidos en una pared (con su altura: el piso
+    // en el que están parados, como la plataforma del Metroplús, no los empuja).
+    const a = this._resolverPeaton(s);
     s.x = a.x;
     s.z = a.z;
-    const b = this.city.collision.resolveCircle(ps.pos.x, ps.pos.z, PED.radius);
+    const b = this.city.collision.resolveCircle(ps.pos.x, ps.pos.z, PED.radius, ps.pos.y + ALTURA_PASO, ps.pos.y + ALTURA_CUERPO);
     ps.pos.x = b.x;
     ps.pos.z = b.z;
     if (!r.empujon) return;
@@ -878,13 +883,19 @@ export class World {
     p.rig?.empujon(r.empujon.adelante, r.empujon.derecha, r.empujon.fuerza);
   }
 
+  /** El peatón contra las colisiones, a la altura de sus pies (s.elev si está sobre un piso alto). */
+  _resolverPeaton(s) {
+    const pie = s.elev ?? groundHeight(s.x, s.z);
+    return this.city.collision.resolveCircle(s.x, s.z, PED.radius, pie + ALTURA_PASO, pie + ALTURA_CUERPO);
+  }
+
   /** Paso del empujado: se desliza y frena (sim/choquePeaton.js CHOQUE.desliz). */
   _deslizar(s, dt) {
     const D = s.desliz;
     const k = Math.max(0, D.t) / CHOQUE.deslizT;
     s.x += D.vx * k * dt;
     s.z += D.vz * k * dt;
-    const r = this.city.collision.resolveCircle(s.x, s.z, PED.radius);
+    const r = this._resolverPeaton(s);
     s.x = r.x;
     s.z = r.z;
     D.t -= dt;

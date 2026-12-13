@@ -140,6 +140,30 @@ describe('comercios a los que se entra', () => {
     }
   });
 
+  it('gimnasio (v3.12): plan propio, horario de 5 a. m. a 10 p. m. y su menú', () => {
+    expect(PLANES_LOCAL.gimnasio.tema).toBe('gimnasio');
+    expect(HORARIOS.gimnasio).toEqual([5, 22]);
+    expect(MENUS_COMERCIO.gimnasio.map((m) => m.id)).toContain('entrada');
+  });
+
+  // El gimnasio va en la construcción del catastro frente al tótem del parque
+  // (del otro lado del carril del Metroplús), no en la casa más cercana de antes.
+  enCiudad('gimnasio (v3.12): frente al tótem del parque, con máquinas, instructor y gente entrenando', () => {
+    const r = byId('gimnasio');
+    expect(r).toBeTruthy();
+    const b = C.buildings.find((q) => q.local?.id === 'gimnasio');
+    const totem = C.props.find((p) => p.type === 'totemParque');
+    expect(totem).toBeTruthy();
+    expect(Math.hypot(b.frame.x - totem.x, b.frame.z - totem.z)).toBeLessThan(25);
+    const tipos = new Set(r.items.map((it) => it.t));
+    for (const t of ['mostrador', 'trotadora', 'banco', 'mancuernero', 'espejo']) expect(tipos.has(t), t).toBe(true);
+    expect(r.spots.tendero[0].instructor).toBe(true);
+    expect(r.spots.clientes.some((s) => s.rol === 'entrena')).toBe(true);
+    const poi = C.pois.find((p) => p.id === 'gimnasio');
+    expect(poi.type).toBe('service');
+    expect(poi.menu).toBe(MENUS_COMERCIO.gimnasio);
+  });
+
   it('horario por tema: de día abierto, de noche cortina abajo', () => {
     expect(HORARIOS.tienda).toEqual([6, 22]);
     expect(HORARIOS.panaderia).toEqual([5, 20]);

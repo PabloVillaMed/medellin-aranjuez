@@ -137,6 +137,7 @@ function generar(seed) {
   // Zonas con catastro (docs/FACHADAS.md): las construcciones reales reemplazan
   // las casas de la zona sin tocar el azar del resto del mapa.
   const catastro = placeCatastro(ctx);
+  placeLocalesCatastro(ctx, catastro);
   // Cada edificación con su entrada al nivel del andén (fachadas escalonadas
   // y escalas donde la loma lo pide): ver buildingBases.js.
   quitarDelCauce(city);
@@ -2548,6 +2549,10 @@ export const LOCAL_SPOTS = [
   { id: 'arriero', name: 'Almacén El Arriero', at: [445, -250], street: 'Calle 92', store: 'arriero', desc: 'Sombreros aguadeños, ponchos, camisas de arriero y alpargatas.' },
   { id: 'talabarteria', name: 'Talabartería Jericó', at: [-115, 60], street: 'Carrera 52', store: 'talabarteria', desc: 'Carrieles de cuero hechos a mano, como los de Jericó.' },
   { id: 'silletera', name: 'Artesanías La Silletera', near: ['parque', 18, 22], store: 'silletera', desc: 'Lo paisa a buen precio: sombreros, ponchos, carrieles y alpargatas.' },
+  // Gimnasio de la esquina del Parque de Aranjuez (v3.12), frente al tótem
+  // informativo, del otro lado del carril del Metroplús. El nombre es
+  // inventado (en OpenStreetMap no aparece). `poi`: el tipo del lugar de afuera.
+  { id: 'gimnasio', name: 'Gimnasio El Parque', kind: 'gimnasio', at: [622.2, -388.6], catastro: true, poi: 'service', menu: MENUS_COMERCIO.gimnasio, desc: 'Pesas, trotadoras y rumba aeróbica en la esquina del parque, junto al tótem.' },
   // La rumba de la 92 (inventados): discotecas, salsotecas, bares y una fonda
   // a lo largo de la calle, de la Cra. 50C hacia el oriente. `musica`: la
   // emisora que suena adentro (radio.js); de noche se llenan (game/nightlife.js).
@@ -2582,6 +2587,8 @@ function placeLocales(ctx) {
     return !!r && (!street || MAPA.edges[r.edge].name === street);
   };
   for (const L of LOCAL_SPOTS) {
+    // (Los de la zona del catastro van después, en sus construcciones: placeLocalesCatastro.)
+    if (L.catastro) continue;
     let tx;
     let tz;
     if (L.near) {
@@ -2601,48 +2608,79 @@ function placeLocales(ctx) {
         best = b;
       }
     }
-    if (!best) continue;
-    best.style = 'tienda';
-    best.local = { name: L.name, kind: kinds.get(L.name) ?? L.kind ?? 'cafeteria' };
-    // Comercio al que se entra (sim/interiors.js PLANES_LOCAL): la huella propia.
-    if (INTERIORES_ACTIVOS && PLANES_LOCAL[L.id] && !COMERCIO.EXCLUIDOS.includes(L.id) && aptoComercio(best, city)) Object.assign(best.local, { id: L.id, access: 'local' });
-    const f = best.frame;
-    if (L.store) {
-      city.pois.push({ radius: 3.5, id: L.id, name: L.name, desc: L.desc, type: 'ropa', store: L.store, ...sidewalkNear(city, f.x + f.nx * (f.hv + 1), f.z + f.nz * (f.hv + 1)) });
-      continue;
-    }
-    if (L.musica) {
-      // Discotecas y bares: se entra (sim/interiors.js). La huella crece a lo
-      // que pide su plan (tumbando vecinos de la misma manzana) y el lugar
-      // marca la puerta, en el centro del frente nuevo.
-      const plan = INTERIORES_ACTIVOS ? PLANES[L.id] : null; // (apagado mientras falte el interior)
-      if (plan) {
-        best.local.id = L.id;
-        const a = ampliarLocal(city, best, plan);
-        for (const o of a.removed) o.gone = true;
-        if (a.props.length) {
-          const gone = new Set(a.props);
-          let w = 0;
-          for (const p of city.props) if (!gone.has(p)) city.props[w++] = p;
-          city.props.length = w;
-        }
-        aplicarHuella(best, a.frame, plan);
-      }
-      const g = best.frame;
-      city.pois.push({ radius: 3.5, id: L.id, name: L.name, desc: L.desc, type: 'discoteca', musica: L.musica, ...sidewalkNear(city, g.x + g.nx * (g.hv + 1), g.z + g.nz * (g.hv + 1)) });
-      continue;
-    }
-    if (!L.menu) continue;
-    city.pois.push({ radius: 3.5, id: L.id, name: L.name, desc: L.desc, type: 'food', menu: L.menu, ...sidewalkNear(city, f.x + f.nx * (f.hv + 1), f.z + f.nz * (f.hv + 1)) });
-    if (L.chair) {
-      // Silla plástica propia junto a la puerta (la de la abuela: la historia la sienta ahí).
-      const a = Math.min(1.9, f.hu - 0.6);
-      const x = f.x + f.nx * (f.hv + 0.45) + f.ux * a;
-      const z = f.z + f.nz * (f.hv + 0.45) + f.uz * a;
-      addProp(ctx, { type: 'chair', x, z, rot: Math.atan2(f.nx, f.nz), color: '#f4f4f0', collider: { hx: 0.24, hz: 0.24, maxY: terrainHeight(x, z) + GRID.curb + 0.9 }, owner: L.id });
-    }
+    if (best) abrirLocal(ctx, L, best, kinds);
   }
   if (INTERIORES_ACTIVOS) abrirComercios(city, fronts);
+}
+
+/** Abre el local con nombre `L` (LOCAL_SPOTS) en el edificio `best`: aviso, interior, lugar del mapa. */
+function abrirLocal(ctx, L, best, kinds) {
+  const { city } = ctx;
+  best.style = 'tienda';
+  best.local = { name: L.name, kind: kinds.get(L.name) ?? L.kind ?? 'cafeteria' };
+  // Comercio al que se entra (sim/interiors.js PLANES_LOCAL): la huella propia.
+  if (INTERIORES_ACTIVOS && PLANES_LOCAL[L.id] && !COMERCIO.EXCLUIDOS.includes(L.id) && aptoComercio(best, city)) Object.assign(best.local, { id: L.id, access: 'local' });
+  const f = best.frame;
+  if (L.store) {
+    city.pois.push({ radius: 3.5, id: L.id, name: L.name, desc: L.desc, type: 'ropa', store: L.store, ...sidewalkNear(city, f.x + f.nx * (f.hv + 1), f.z + f.nz * (f.hv + 1)) });
+    return;
+  }
+  if (L.musica) {
+    // Discotecas y bares: se entra (sim/interiors.js). La huella crece a lo
+    // que pide su plan (tumbando vecinos de la misma manzana) y el lugar
+    // marca la puerta, en el centro del frente nuevo.
+    const plan = INTERIORES_ACTIVOS ? PLANES[L.id] : null; // (apagado mientras falte el interior)
+    if (plan) {
+      best.local.id = L.id;
+      const a = ampliarLocal(city, best, plan);
+      for (const o of a.removed) o.gone = true;
+      if (a.props.length) {
+        const gone = new Set(a.props);
+        let w = 0;
+        for (const p of city.props) if (!gone.has(p)) city.props[w++] = p;
+        city.props.length = w;
+      }
+      aplicarHuella(best, a.frame, plan);
+    }
+    const g = best.frame;
+    city.pois.push({ radius: 3.5, id: L.id, name: L.name, desc: L.desc, type: 'discoteca', musica: L.musica, ...sidewalkNear(city, g.x + g.nx * (g.hv + 1), g.z + g.nz * (g.hv + 1)) });
+    return;
+  }
+  if (!L.menu) return;
+  city.pois.push({ radius: 3.5, id: L.id, name: L.name, desc: L.desc, type: L.poi ?? 'food', menu: L.menu, ...sidewalkNear(city, f.x + f.nx * (f.hv + 1), f.z + f.nz * (f.hv + 1)) });
+  if (L.chair) {
+    // Silla plástica propia junto a la puerta (la de la abuela: la historia la sienta ahí).
+    const a = Math.min(1.9, f.hu - 0.6);
+    const x = f.x + f.nx * (f.hv + 0.45) + f.ux * a;
+    const z = f.z + f.nz * (f.hv + 0.45) + f.uz * a;
+    addProp(ctx, { type: 'chair', x, z, rot: Math.atan2(f.nx, f.nz), color: '#f4f4f0', collider: { hx: 0.24, hz: 0.24, maxY: terrainHeight(x, z) + GRID.curb + 0.9 }, owner: L.id });
+  }
+}
+
+/**
+ * Los locales con nombre que caen en la zona del catastro (`catastro: true`):
+ * sus construcciones se arman después de placeLocales, así que se buscan ahí,
+ * entre las nuevas, con la misma regla (la fachada más cercana que da a la calle).
+ */
+function placeLocalesCatastro(ctx, nuevos) {
+  const kinds = new Map(LOCALES.map(([n, k]) => [n, k]));
+  for (const L of LOCAL_SPOTS) {
+    if (!L.catastro) continue;
+    const [tx, tz] = L.at;
+    let best = null;
+    let bd = 12;
+    for (const b of nuevos) {
+      if (b.gone || b.interior || b.shop || b.local || !['ladrillo', 'pintada', 'tienda'].includes(b.style) || b.floors > 5 || b.frame.hu < 2.4) continue;
+      const f = b.frame;
+      const d = Math.hypot(f.x + f.nx * f.hv - tx, f.z + f.nz * f.hv - tz);
+      const r = roadAt(f.x + f.nx * (f.hv + GRID.sidewalk + 1.5), f.z + f.nz * (f.hv + GRID.sidewalk + 1.5), 1);
+      if (d < bd && r) {
+        bd = d;
+        best = b;
+      }
+    }
+    if (best) abrirLocal(ctx, L, best, kinds);
+  }
 }
 
 // ------------------------------------------------------------------ comercios a los que se entra

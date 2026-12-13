@@ -160,16 +160,20 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // despeja lo que quedaba debajo (una pieza de utilería menos) y el punto de
 // interés que caía en el andén pasa al pie de la rampa. Cambian utilería,
 // lugares y colisión; edificios, motos, manzanas y metro siguen iguales.
+// Gimnasio El Parque (v3.12, sim/cityLayout.js placeLocalesCatastro): un
+// local más, en la construcción del catastro frente al tótem del parque;
+// pone su cascarón y su lugar en el mapa. Cambian edificios, utilería (una
+// pieza más), lugares y colisión en la semilla 4; la semilla 7 sigue igual.
 const EXPECTED = {
   4: {
-    all: '36a6540b07cc5147',
-    counts: [20400, 26131, 316],
-    buildings: 'b0626d71d91ec691',
-    props: '9e5c04b90fe37d0c',
+    all: '64f3a936c76dc4cb',
+    counts: [20400, 26132, 316],
+    buildings: '93cdca11af36e7fa',
+    props: '7984a7284563e1ad',
     parkedVehicles: '20d4ee478c9b0f02',
     blocks: '0253e50735103cd2',
-    pois: '5566df036cf853ed',
-    collision: '57abbacf4536211e',
+    pois: '715e2df129a61ee3',
+    collision: 'cc13d4316634a97b',
     metro: '8ef5eeef08119bb0',
   },
   7: {

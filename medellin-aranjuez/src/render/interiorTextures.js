@@ -589,9 +589,11 @@ export const COMERCIO_CASILLAS = {
   afiche: [0, 4, 2], aficheMinutos: [2, 4, 2], pisoMadera: [4, 4], calendario: [5, 4], baldosaBlanca: [6, 4], granito: [7, 4],
   aficheFio: [0, 5, 2], aficheCortes: [2, 5, 2], aficheFerreteria: [4, 5, 2], menuBarberia: [6, 5, 2],
   tableroHerramientas: [0, 6], cajoncitos: [1, 6], sacoCemento: [2, 6], huevos: [3, 6], cuaderno: [4, 6],
+  menuGimnasio: [5, 6, 2], caucho: [7, 6],
+  aficheGym: [0, 7, 2],
 };
 const AT_W = CASILLA * 8;
-const AT_H = CASILLA * 7;
+const AT_H = CASILLA * 8;
 
 /** Rectángulos UV [u0, v0, u1, v1] de las casillas (con margen contra el sangrado de los mipmaps). */
 export const COMERCIO_UV = (() => {
@@ -1117,6 +1119,28 @@ export function comerciosAtlas(menus = {}) {
       texto(g, 'PINTURAS · ELÉCTRICOS · PLOMERÍA · CERRAJERÍA', w / 2, h * 0.64, w - 50, 26, 'bold', '#1a1a1a');
     });
     cell('menuBarberia', (w, h) => menuTablero(g, w, h, rng, { fondo: '#1b1b1d', titulo: 'BARBERÍA · PRECIOS', items: menus.menuBarberia ?? [], tinta: '#f2f2f2', acento: '#e0b84a' }));
+    // ---- v3.12: el gimnasio de la esquina del parque.
+    cell('menuGimnasio', (w, h) => menuTablero(g, w, h, rng, { fondo: '#10233f', titulo: 'GIMNASIO · TARIFAS', items: menus.menuGimnasio ?? [], tinta: '#ffffff', acento: '#ffcc00' }));
+    // Piso de caucho negro con su granito de colores.
+    cell('caucho', () => {
+      fill('#1c1c1e');
+      for (let k = 0; k < 900; k++) fill(rng.pick(['#3a3a3e', '#2a2a2d', '#4a6fa8', '#a83a3a', '#5a5a60']), rng.next() * S, rng.next() * S, 2, 2);
+      g.strokeStyle = 'rgba(0,0,0,0.6)';
+      g.lineWidth = 2;
+      g.strokeRect(1, 1, S - 2, S - 2);
+    });
+    cell('aficheGym', (w, h) => {
+      fill('#0d0d0f', 0, 0, w, h);
+      // Mancuerna en silueta y las letras.
+      g.fillStyle = '#ffcc00';
+      const my = h * 0.3;
+      g.fillRect(w * 0.12, my - 8, w * 0.16, 16);
+      g.fillRect(w * 0.08, my - 34, 22, 68);
+      g.fillRect(w * 0.29, my - 34, 22, 68);
+      texto(g, '¡DALE QUE SÍ SE PUEDE!', w * 0.62, h * 0.3, w * 0.62, 44, 'bold', '#ffcc00');
+      texto(g, 'Lunes a domingo, 5 a. m. a 10 p. m.', w / 2, h * 0.62, w - 60, 30, 'bold', '#ffffff');
+      texto(g, 'RUMBA AERÓBICA: MARTES Y JUEVES, 7 P. M.', w / 2, h * 0.82, w - 60, 26, 'bold', '#9fd3ff');
+    });
     // Tablero perforado con las herramientas colgadas.
     cell('tableroHerramientas', () => {
       fill('#c49a63');
