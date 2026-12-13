@@ -58,6 +58,8 @@ export const BUS = {
   lado: 9,
   /** Segundos parado en cada paradero (mínimo y de más al azar). */
   espera: [6, 6],
+  /** El Metroplús espera más en la estación: la gente se baja y se sube (game/metroPasajeros.js). */
+  esperaMetroplus: [13, 6],
   /** Cada cuántos m de recorrido hay una parada a mano alzada (en mitad de una cuadra de al menos `cuadra` m). */
   cada: 280,
   cuadra: 50,
@@ -316,7 +318,8 @@ export function rutaAlAzar(rand) {
 /** Paradas de cada clase de bus: los paraderos de la ciudad (los buses) o las estaciones del Metroplús. */
 export function paradasDe(city, metroplus) {
   const tipo = metroplus ? 'estacionMetroplus' : 'busStop';
-  return city.props.filter((p) => p.type === tipo).map((p) => ({ x: p.x, z: p.z }));
+  // (Las estaciones llevan su giro: el bus se arrima a la plataforma, muelleAdelante.)
+  return city.props.filter((p) => p.type === tipo).map((p) => (metroplus ? { x: p.x, z: p.z, rot: p.rot } : { x: p.x, z: p.z }));
 }
 
 /**
@@ -378,6 +381,64 @@ export function paradaAdelante(s, paradas, salvo = null, cualquierLado = false) 
     const lat = dx * -fz + dz * fx;
     if (cualquierLado ? Math.abs(lat) > BUS.lado + 4 : lat < -1.5 || lat > BUS.lado) continue;
     if (!best || along < best.along) best = { p, along };
+  }
+  return best;
+}
+
+/**
+ * Arrimarse a la plataforma del Metroplús. El carril del bus queda a unos
+ * metros de la estación (va por la derecha de su calzada de dos carriles): al
+ * llegar se corre al carril de la estación hasta dejar el costado a
+ * `holgura` m del borde de la plataforma, se queda ahí mientras para y vuelve
+ * a su carril al salir. Las medidas van en los ejes de la estación (u a lo
+ * largo, v hacia el carril de adelante, como en sim/cityLayout.js).
+ */
+export const MUELLE = {
+  /** Bordes de la plataforma en v (m): atrás (otro carril, en el separador) y adelante. */
+  plataforma: [-2.1, 2.13],
+  /** Medio ancho del articulado (m) y lo que queda entre su costado y la plataforma. */
+  mitad: 1.28,
+  holgura: 0.3,
+  /** Empieza a correrse con la estación `entra[0]` m adelante y ya está pegado a `entra[1]`; vuelve a su carril de `sale[0]` a `sale[1]`. */
+  entra: [60, 32],
+  sale: [-2, -26],
+  /** Corrimiento máximo (m): un carril y poco. */
+  max: 2.8,
+  /** Hasta cuántos metros de la estación (en v) se considera que va por su lado. */
+  lado: 9.5,
+};
+
+/**
+ * Muelle de la estación `p` ({x, z, rot}) para el bus `s`: {x, z, vx, vz,
+ * objetivo, k, along}, con `objetivo` la posición (en v) del eje del bus
+ * pegado a la plataforma y `k` de 0 a 1 cuánto se arrima ahora. null si la
+ * estación no le toca (lejos, atrás o de través).
+ */
+export function muelleMetroplus(s, p, M = MUELLE) {
+  if (p?.rot === undefined) return null;
+  const fx = forwardX(s.heading);
+  const fz = forwardZ(s.heading);
+  const dx = p.x - s.x;
+  const dz = p.z - s.z;
+  const along = dx * fx + dz * fz;
+  if (along > M.entra[0] || along < M.sale[1]) return null;
+  const vx = Math.sin(p.rot);
+  const vz = Math.cos(p.rot);
+  // Va a lo largo de la estación (u = (vz, -vx)), en cualquier sentido.
+  if (Math.abs(fx * vz - fz * vx) < 0.94) return null;
+  const vb = -(dx * vx + dz * vz);
+  if (Math.abs(vb) > M.lado) return null;
+  const objetivo = vb >= 0 ? M.plataforma[1] + M.mitad + M.holgura : M.plataforma[0] - M.mitad - M.holgura;
+  const k = along >= M.entra[1] ? (M.entra[0] - along) / (M.entra[0] - M.entra[1]) : along >= M.sale[0] ? 1 : (along - M.sale[1]) / (M.sale[0] - M.sale[1]);
+  return { x: p.x, z: p.z, vx, vz, objetivo, k: Math.min(1, Math.max(0, k)), along, max: M.max };
+}
+
+/** El muelle que le toca al bus `s` entre las `paradas` (el de la estación más cercana a lo largo), o null. */
+export function muelleAdelante(s, paradas) {
+  let best = null;
+  for (const p of paradas) {
+    const m = muelleMetroplus(s, p);
+    if (m && (!best || Math.abs(m.along) < Math.abs(best.along))) best = m;
   }
   return best;
 }

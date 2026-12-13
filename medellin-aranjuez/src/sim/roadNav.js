@@ -463,6 +463,14 @@ export function autopilot(graph, agent, v, opts, depth = 0) {
     // Sobre este carril y, cerca del final, sobre el siguiente (sin saltos).
     target = pursuitTarget(graph, agent, v, here, prog, elen, look);
   }
+  // Arrimarse a la plataforma del Metroplús (sim/rutasBus.js, muelleMetroplus):
+  // el objetivo se corre hacia la estación lo que le falte al carril.
+  const m = opts.muelle;
+  if (m && m.k > 0) {
+    const hv = (here.x - m.x) * m.vx + (here.z - m.z) * m.vz;
+    const dv = clamp(m.objetivo - hv, -m.max, m.max) * m.k;
+    target = { x: target.x + m.vx * dv, z: target.z + m.vz * dv };
+  }
   // Curva por delante: cuánto cambia el rumbo del carril en los próximos metros.
   const ahead = lanePoint(graph, agent.from, agent.to, clamp(t + Math.min(25, distToEnd) / elen, 0, 1));
   // Muy afuera del carril al comienzo del tramo (tras una vuelta en U que se

@@ -1211,6 +1211,38 @@ function marcoMediana(city, pl, e) {
   return { x, z, nx, nz, ux: nz, uz: -nx, hu: e.largo / 2, hv: (e.anden[3] - e.anden[2]) / 2 };
 }
 
+/**
+ * Estación al lado de la calle (la del parque): la huella de OSM queda a
+ * unos metros del carril del Metroplús, con el andén de por medio, y el bus
+ * no podía arrimarse a la plataforma. Se corre hacia el carril (+v) hasta
+ * dejar el borde de la plataforma a `ESTACION_BORDE` m de la calzada, como en
+ * las del separador. Devuelve el marco corrido (con `corrida` en m) o el mismo.
+ */
+function arrimarAlCarril(city, f, e) {
+  const nl = Math.hypot(f.nx, f.nz) || 1;
+  const vx = f.nx / nl;
+  const vz = f.nz / nl;
+  let mejor = null;
+  for (const ed of city.edges) {
+    if (ed.name !== 'Metroplús') continue;
+    for (let i = 1; i < ed.pts.length; i++) {
+      const [ax, az] = ed.pts[i - 1];
+      const [bx, bz] = ed.pts[i];
+      if (Math.hypot(bx - ax, bz - az) < 0.5) continue;
+      const c = closestOnSeg(f.x, f.z, ax, az, bx, bz);
+      const d = Math.sqrt(c.d2);
+      if (!mejor || d < mejor.d) mejor = { d, t: (c.x - f.x) * vx + (c.z - f.z) * vz, w: ed.width };
+    }
+  }
+  if (!mejor || mejor.d > 15 || mejor.t <= 0) return f;
+  const corrida = mejor.t - mejor.w / 2 - ESTACION_BORDE - e.anden[3];
+  if (corrida < 0.3 || corrida > 4) return f;
+  return { ...f, x: f.x + vx * corrida, z: f.z + vz * corrida, corrida };
+}
+
+/** Del borde de la plataforma a la calzada en las estaciones (m; en el separador sale ~0,4). */
+const ESTACION_BORDE = 0.2;
+
 /** Altura del suelo junto a la estación (andén de concreto, sin la calzada). */
 const sueloEstacion = (x, z) => terrainHeight(x, z) + GRID.curb;
 
@@ -1248,7 +1280,7 @@ function placeEstaciones(city, estaciones = ESTACIONES) {
       const b = city.buildings.find((o) => !o.gone && Math.hypot(o.frame.x - pl.x, o.frame.z - pl.z) < 4 && o.frame.hu > e.largo / 2 - 6);
       if (!b) continue;
       b.gone = true;
-      f = b.frame;
+      f = arrimarAlCarril(city, b.frame, e);
     }
     // El modelo mira a +Z (lado del bus) y su largo va en X: giro según la normal del frente.
     const rot = Math.atan2(f.nx, f.nz);
@@ -1287,6 +1319,8 @@ function placeEstaciones(city, estaciones = ESTACIONES) {
     cajas.push(caja(a1, a1 + 0.12, R.t[1] + 0.12, b1, A.Y(a1, 0), A.Y(a1, e.piso + 1.1)));
     const estacion = { type: e.type, x: f.x, z: f.z, y: A.y0, pitch: A.pitch, rot, collider: { cajas, obb: [f.x, f.z, f.ux, f.uz, f.hu, f.hv] }, survey: true };
     if (e.mediana) estacion.osm = e.osm;
+    // Corrida sobre el andén: la gente pasa por detrás (sim/pedNav.js rodearEstaciones).
+    if (f.corrida) estacion.rodeo = { s: [a0 - 3.5, R.s[1] + 3.5], t: [b0 - 0.5, b1 + 1.5], atras: R.t[0] - 0.8 };
     city.props.push(estacion);
     // Piso caminable: el andén y la rampa.
     const esq = [];
@@ -1311,7 +1345,18 @@ function placeEstaciones(city, estaciones = ESTACIONES) {
     // La vegetación se sembró antes, cuando aquí había un edificio cualquiera:
     // nada dentro de la estación, y ningún árbol cuya copa le llegue al techo.
     // (En el separador, nada de lo que se haya puesto ahí: postes, matas, canecas; de la punta a la rampa.)
-    if (e.mediana) despejarEstaciones(city, [estacion]);
+    if (e.mediana || f.corrida) despejarEstaciones(city, [estacion]);
+    // Corrida sobre el andén: el punto de interés que quedó debajo pasa al pie de la rampa.
+    if (f.corrida) {
+      const pie = { x: O.x + u.x * (R.s[1] + 1.2) + v.x * ((R.t[0] + R.t[1]) / 2), z: O.z + u.z * (R.s[1] + 1.2) + v.z * ((R.t[0] + R.t[1]) / 2) };
+      for (const q of city.pois) {
+        const dx = q.x - O.x;
+        const dz = q.z - O.z;
+        const s = dx * u.x + dz * u.z;
+        const t = dx * v.x + dz * v.z;
+        if (s > a0 - 0.6 && s < R.s[1] + 0.6 && t > b0 - 0.6 && t < b1 + 0.6) Object.assign(q, pie);
+      }
+    }
     quitarProps(city, (p) => {
       if (!VEGETACION.has(p.type)) return false;
       const dx = p.x - f.x;

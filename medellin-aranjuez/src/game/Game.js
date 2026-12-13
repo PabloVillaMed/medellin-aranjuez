@@ -51,6 +51,7 @@ import { StreetLife } from './streetLife.js';
 import { Nightlife } from './nightlife.js';
 import { Interiors } from './interiors.js';
 import { Comercios } from './comercios.js';
+import { MetroPasajeros } from './metroPasajeros.js';
 import { comercioWarmupSample } from '../render/localInteriors.js';
 import { interiorWarmupSample } from '../render/interiorBuilder.js';
 import { ClubLife } from './clubLife.js';
@@ -317,6 +318,7 @@ export class Game {
     this.nightlife = new Nightlife(this); // la rumba de la 92: porteros, filas, grupos, parejas y murmullo
     this.interiors = new Interiors(this); // las discotecas de la 92 por dentro (se arman solo cerca)
     this.comercios = new Comercios(this); // tiendas, panaderías, comidas y almacenes a los que se entra (de día)
+    this.metroPasajeros = new MetroPasajeros(this); // la gente que espera, se baja y se sube al Metroplús en la estación cercana
     this.clubLife = new ClubLife(this); // la gente de adentro: pista, barra, mesas, DJ, orquesta y meseros (solo en el local donde está el jugador)
     this.danceGame = new DanceGame(this); // bailar en la pista con E: el minijuego de ritmo
     this.salonSound = new SalonSound(this); // adentro: reverberación del recinto, murmullo, gritos, aplausos y la calle apagada
@@ -964,6 +966,7 @@ export class Game {
     this.nightlife.update(dt);
     this.interiors.update(dt);
     this.comercios.update(dt);
+    this.metroPasajeros.update(dt);
     this.clubLife.update(dt);
     this.danceGame.update(dt, realDt);
     this.salonSound.update(realDt);
@@ -2220,6 +2223,10 @@ export class Game {
        * puerta, mostrador, espejo, cuál está armado, la gente y dónde está el
        * jugador. {llenar: true} pone de una a la gente del comercio activo.
        */
+      /** La gente de la estación del Metroplús más cercana (game/metroPasajeros.js). */
+      metroPasajeros() {
+        return g.metroPasajeros.info();
+      },
       comercios(opts = {}) {
         if (opts.llenar) g.comercios.llenar();
         return g.comercios.info();

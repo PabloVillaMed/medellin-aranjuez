@@ -155,27 +155,32 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // a los que se entra y más cupo de genéricos (34 en la semilla 4): cada local
 // tumba o recorta su edificio y pone su cascarón, así que cambian edificios,
 // utilería y colisión; motos, manzanas, lugares y metro siguen iguales.
+// Metroplús que para de verdad (v3.11, sim/cityLayout.js arrimarAlCarril):
+// la estación del parque se arrima al carril (como las del separador), se
+// despeja lo que quedaba debajo (una pieza de utilería menos) y el punto de
+// interés que caía en el andén pasa al pie de la rampa. Cambian utilería,
+// lugares y colisión; edificios, motos, manzanas y metro siguen iguales.
 const EXPECTED = {
   4: {
-    all: 'c97e0acc4677c7ac',
-    counts: [20400, 26132, 316],
+    all: '36a6540b07cc5147',
+    counts: [20400, 26131, 316],
     buildings: 'b0626d71d91ec691',
-    props: '6148ca6ad54449fc',
+    props: '9e5c04b90fe37d0c',
     parkedVehicles: '20d4ee478c9b0f02',
     blocks: '0253e50735103cd2',
-    pois: '9128ba9dab3b48ab',
-    collision: 'b1be4833638255d1',
+    pois: '5566df036cf853ed',
+    collision: '57abbacf4536211e',
     metro: '8ef5eeef08119bb0',
   },
   7: {
-    all: '151a9f95f2f9655f',
+    all: '90e03ff359e02db7',
     counts: [20388, 26592, 323],
     buildings: 'd34ccd01d0998ca6',
-    props: '1656e2075e0c9358',
+    props: '3037f0008dfc2766',
     parkedVehicles: '8e9b7d531c47bcd5',
     blocks: '0253e50735103cd2',
-    pois: '8fe2228e1e02b2da',
-    collision: '0063912135408fb9',
+    pois: 'c8667ac858b6bd4d',
+    collision: 'fb18f308ab3e65bb',
     metro: '8ef5eeef08119bb0',
   },
 };

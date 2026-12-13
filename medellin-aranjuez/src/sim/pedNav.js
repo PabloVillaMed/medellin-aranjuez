@@ -55,6 +55,8 @@ export const PARK_LINK = 8; // el borde del parque se une al andén a menos de e
 export const CROSS_COST = 1.3; // cruzar la calle "cuesta" más que seguir por el andén (factor del largo)
 export const STEPS_COST = 1.5; // subir o bajar escalas también (factor del largo)
 export const RING_WALL_COST = 25; // un tramo del andén que una casa real se come (pocos) cuesta esto por metro
+/** Cajas que se comen el andén (casas reales, la estación del parque y los modelos de la manzana de San Nicolás con sus escalas). */
+export const PARED_ANDEN = new Set(['building', 'estacionMetroplus', 'filaCra49', 'iglesiaSanNicolas', 'colegioAgustiniano']);
 export const NAV_CELL = 30; // celda de la grilla de nodos (m; la comparten los animales)
 export const NAV_MIN_COMPONENT = 25; // pedazos sueltos del grafo con menos nodos que esto no sirven de inicio ni de llegada
 // Destinos
@@ -376,8 +378,41 @@ export function sidewalkRing(city, step = RING_STEP, inBlock = blockTester(city)
       if (best) a.corner = 1;
     }
   }
+  rodearEstaciones(city, nodes);
   linkCrossings(nodes, inBlock);
   return nodes;
+}
+
+/**
+ * La estación del Metroplús del parque va pegada a la calzada, encima del
+ * andén (sim/cityLayout.js arrimarAlCarril): los nodos del andén que quedan
+ * debajo pasan por detrás de la estación (prop.rodeo: tramo s y t que se
+ * come, y la t de atrás por donde se pasa), como se camina allá.
+ */
+function rodearEstaciones(city, nodes) {
+  for (const e of city.props ?? []) {
+    const R = e.rodeo;
+    if (!R) continue;
+    const vx = Math.sin(e.rot);
+    const vz = Math.cos(e.rot);
+    for (const a of nodes) {
+      const dx = a.x - e.x;
+      const dz = a.z - e.z;
+      if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue;
+      const s = dx * vz - dz * vx;
+      const t = dx * vx + dz * vz;
+      if (s < R.s[0] || s > R.s[1] || t < R.t[0] || t > R.t[1]) continue;
+      const x = e.x + vz * s + vx * R.atras;
+      const z = e.z - vx * s + vz * R.atras;
+      if (city.collision?.pointBlocked(x, z)) continue;
+      a.x = x;
+      a.z = z;
+      a.out = 0;
+      // (Ni esquina ni cruce: detrás de la estación no se cruza la calle.)
+      a.corner = 0;
+      a.rodeo = true;
+    }
+  }
 }
 
 /**
@@ -412,7 +447,7 @@ function linkCrossings(nodes, inBlock) {
         for (let cj = Math.floor((a.z - CROSS_MAX) / C); cj <= Math.floor((a.z + CROSS_MAX) / C); cj++) {
           for (const j of grid.get(ci * 100003 + cj) ?? []) {
             const b = nodes[j];
-            if (b.block === a.block) continue;
+            if (b.block === a.block || b.rodeo) continue;
             const ex = b.x - a.x;
             const ez = b.z - a.z;
             const d = Math.hypot(ex, ez);
@@ -756,11 +791,13 @@ export function buildPedGraph(city, opts = {}) {
     block[i] = exBlock[i - R];
   }
   // Costo de cada tramo del andén: su largo, o mucho más si una casa real se lo
-  // come (unos pocos lugares del mapa): así la ruta lo evita si hay por dónde.
+  // come (unos pocos lugares del mapa), las escalas de la manzana de San
+  // Nicolás o la estación del Metroplús del parque, que va pegada a la
+  // calzada (PARED_ANDEN): así la ruta lo evita si hay por dónde.
   let ringWalls = 0;
   const wall = new Uint8Array(R);
   for (const b of col?.boxes ?? []) {
-    if (b.kind !== 'building') continue;
+    if (!PARED_ANDEN.has(b.kind)) continue;
     const cx = (b.minX + b.maxX) / 2;
     const cz = (b.minZ + b.maxZ) / 2;
     ringGrid.near(cx, cz, Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + RING_STEP + 1, (k) => {
