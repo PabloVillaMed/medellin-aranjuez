@@ -188,6 +188,29 @@ describe('gente del Metroplús', () => {
     });
   }
 
+  it('si el jugador se roba el articulado parado, nadie se sube a la estación vacía', () => {
+    const E = estaciones[1];
+    const { world, bus, game } = mundoFalso(E, 1);
+    const mp = new MetroPasajeros(game, 5);
+    const dt = 1 / 30;
+    for (let t = 0; t < 2; t += dt) mp.update(dt);
+    const n = mp.info().gente.filter((q) => q.estado === 'espera').length;
+    world.vehicles.push(bus);
+    // Llega en el último cuadro de la parada: igual lo hacen esperar.
+    bus.bus.espera = 0.01;
+    bus.bus.ultima = { x: E.x, z: E.z };
+    mp.update(dt);
+    expect(mp.E.bus).not.toBeNull();
+    expect(bus.bus.espera).toBeGreaterThanOrEqual(0.5);
+    // Se lo roba (el jugador no descuenta la espera) y arranca.
+    bus.driver = 'player';
+    bus.state.forwardSpeed = 6;
+    for (let t = 0; t < 10; t += dt) mp.update(dt);
+    expect(mp.E.bus).toBeNull();
+    expect(mp.info().subieron).toBe(0);
+    expect(mp.E.gente.filter((q) => q.estado === 'espera').length).toBe(n);
+  });
+
   it('un susto suelta a la persona y se suelta todo al alejarse', () => {
     const E = estaciones[0];
     const { world, game } = mundoFalso(E, 1);

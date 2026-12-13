@@ -228,7 +228,8 @@ export class MetroPasajeros {
     if (E.bus) {
       const v = E.bus.v;
       const b = v.bus;
-      const sigue = b && this.game.world.vehicles.includes(v) && b.espera > 0;
+      // (Sigue si lo maneja el tráfico, está quieto y sigue parado en esta estación: si el jugador se lo roba, se acabó.)
+      const sigue = b && this.game.world.vehicles.includes(v) && b.espera > 0 && this._parado(v, M);
       if (!sigue) {
         // Se fue: los que no alcanzaron vuelven a esperar.
         for (const q of E.gente) if (q.estado === 'sube' || q.estado === 'puerta') this._esperar(q);
@@ -246,7 +247,7 @@ export class MetroPasajeros {
     }
     for (const v of this.game.world.vehicles) {
       const b = v.bus;
-      if (!b || v.ruta?.variante !== 'metroplus' || !(b.espera > 0) || !b.ultima) continue;
+      if (!b || v.ruta?.variante !== 'metroplus' || !(b.espera > 0) || !b.ultima || !this._parado(v, M)) continue;
       if (Math.hypot(b.ultima.x - M.x, b.ultima.z - M.z) > 1) continue;
       const vs = v.state;
       const l = M.local(vs.x, vs.z);
@@ -256,8 +257,21 @@ export class MetroPasajeros {
       if (!puertas.length) continue;
       E.bus = { v, lado, puertas, t: 0, extra: 0 };
       this._abordar(E);
+      // (Aunque llegue en el último cuadro de la parada: que alcancen a bajarse y a subirse.)
+      if (b.espera < 0.6) {
+        E.bus.extra += 0.6 - b.espera;
+        b.espera = 0.6;
+      }
       return;
     }
+  }
+
+  /** ¿El articulado está quieto, en manos del tráfico y frente a esta estación? */
+  _parado(v, M) {
+    if (v.driver === 'player') return false;
+    if (Math.abs(v.state.forwardSpeed ?? 0) > 1) return false;
+    const l = M.local(v.state.x, v.state.z);
+    return Math.abs(l.t) <= 6 && Math.abs(l.s) <= 30;
   }
 
   /** Se baja la gente (primero) y se sube la que esperaba, por la puerta más cercana. */

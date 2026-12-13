@@ -977,7 +977,7 @@ export class AnimalSim {
     const ex = this.px[to] - a.x;
     const ez = this.pz[to] - a.z;
     const l = Math.hypot(ex, ez);
-    const n = Math.ceil(l / 0.4);
+    const n = Math.ceil(l / 0.1); // (paso menor que el aviso más delgado)
     for (let i = 1; i < n; i++) if (this.blocked(a.x + (ex * i) / n, a.z + (ez * i) / n)) return false;
     return true;
   }
