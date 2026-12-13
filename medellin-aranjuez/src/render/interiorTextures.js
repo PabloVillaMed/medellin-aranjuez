@@ -590,7 +590,7 @@ export const COMERCIO_CASILLAS = {
   aficheFio: [0, 5, 2], aficheCortes: [2, 5, 2], aficheFerreteria: [4, 5, 2], menuBarberia: [6, 5, 2],
   tableroHerramientas: [0, 6], cajoncitos: [1, 6], sacoCemento: [2, 6], huevos: [3, 6], cuaderno: [4, 6],
   menuGimnasio: [5, 6, 2], caucho: [7, 6],
-  aficheGym: [0, 7, 2],
+  aficheGym: [0, 7, 2], menuCarniceria: [2, 7, 2], menuFruteria: [4, 7, 2],
 };
 const AT_W = CASILLA * 8;
 const AT_H = CASILLA * 8;
@@ -1121,6 +1121,9 @@ export function comerciosAtlas(menus = {}) {
     cell('menuBarberia', (w, h) => menuTablero(g, w, h, rng, { fondo: '#1b1b1d', titulo: 'BARBERÍA · PRECIOS', items: menus.menuBarberia ?? [], tinta: '#f2f2f2', acento: '#e0b84a' }));
     // ---- v3.12: el gimnasio de la esquina del parque.
     cell('menuGimnasio', (w, h) => menuTablero(g, w, h, rng, { fondo: '#10233f', titulo: 'GIMNASIO · TARIFAS', items: menus.menuGimnasio ?? [], tinta: '#ffffff', acento: '#ffcc00' }));
+    // ---- v3.13: la carnicería y la frutería.
+    cell('menuCarniceria', (w, h) => menuTablero(g, w, h, rng, { fondo: '#7a1414', titulo: 'CARNES FRESCAS · PRECIOS', items: menus.menuCarniceria ?? [], tinta: '#ffffff', acento: '#ffd8c2' }));
+    cell('menuFruteria', (w, h) => menuTablero(g, w, h, rng, { fondo: '#1f5a2a', titulo: 'JUGOS Y FRUTAS', items: menus.menuFruteria ?? [], tinta: '#fffbe8', acento: '#ffb000' }));
     // Piso de caucho negro con su granito de colores.
     cell('caucho', () => {
       fill('#1c1c1e');

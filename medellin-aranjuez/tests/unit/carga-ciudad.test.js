@@ -164,27 +164,32 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // local más, en la construcción del catastro frente al tótem del parque;
 // pone su cascarón y su lugar en el mapa. Cambian edificios, utilería (una
 // pieza más), lugares y colisión en la semilla 4; la semilla 7 sigue igual.
+// Carnicerías y fruterías (v3.13, sim/interiors.js): dos temas más de
+// genéricos (dos de cada uno) y la Carnicería La 90 con su menú y su lugar en
+// el mapa: cada local recorta o tumba su edificio y pone su cascarón. Cambian
+// edificios, utilería, lugares y colisión (en la semilla 7, 6 edificios y 19
+// piezas de utilería menos); motos, manzanas y metro siguen iguales.
 const EXPECTED = {
   4: {
-    all: '64f3a936c76dc4cb',
+    all: 'b7f0b59d76024367',
     counts: [20400, 26132, 316],
-    buildings: '93cdca11af36e7fa',
-    props: '7984a7284563e1ad',
+    buildings: '270837509d4e3615',
+    props: 'f9705791cdf41860',
     parkedVehicles: '20d4ee478c9b0f02',
     blocks: '0253e50735103cd2',
-    pois: '715e2df129a61ee3',
-    collision: 'cc13d4316634a97b',
+    pois: '25736bb19de83afc',
+    collision: 'e90a654670cac0cb',
     metro: '8ef5eeef08119bb0',
   },
   7: {
-    all: '90e03ff359e02db7',
-    counts: [20388, 26592, 323],
-    buildings: 'd34ccd01d0998ca6',
-    props: '3037f0008dfc2766',
+    all: 'ac897416ead59d40',
+    counts: [20382, 26573, 323],
+    buildings: 'f8247778011e4599',
+    props: '99ee8a70ea871f32',
     parkedVehicles: '8e9b7d531c47bcd5',
     blocks: '0253e50735103cd2',
-    pois: 'c8667ac858b6bd4d',
-    collision: 'fb18f308ab3e65bb',
+    pois: '1668b554d2262d80',
+    collision: '7c801ca455a5a061',
     metro: '8ef5eeef08119bb0',
   },
 };

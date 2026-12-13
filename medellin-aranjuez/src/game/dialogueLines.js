@@ -501,6 +501,48 @@ spread('cliente_ferreteria', [
   'Véndame un bombillo y un toma doble, pues.',
 ], 6, PV);
 
+// v3.13: la carnicería y la frutería (también sin voz por ahora).
+spread('carnicero', [
+  '¡Buenas! ¿Qué le vamos a dar hoy, veci?',
+  'Siga, que la carne llegó fresquita esta mañana.',
+  '¿Se la muelo o se la dejo en posta?',
+], 6, PV);
+spread('carnicero_gracias', [
+  'Con gusto, y que le quede bien sabroso ese sancocho.',
+  'Gracias, veci. Vuelva pronto.',
+  'Listo, pues. Saludes por la casa.',
+], 6, PV);
+spread('cliente_carniceria', [
+  'Don, ¿me da una libra de molida bien magrita?',
+  'Me la porciona en bistecs delgaditos, porfa.',
+  '¿A cómo está hoy la costilla?',
+], 6, PV);
+spread('carnicero_charla', [
+  'Ya mismo se la arreglo, deme un minutico.',
+  'Esa costilla está pa chuparse los dedos.',
+  'A como siempre, mi reina, aquí no subimos.',
+], 6, PV);
+spread('frutero', [
+  '¡A la orden! Fruta fresca, recién bajadita de la plaza.',
+  '¿Le preparo un jugo o le empaco la fruta?',
+  'Siga, que hoy el mango está en cosecha.',
+], 6, PV);
+spread('frutero_gracias', [
+  'Gracias, y que la disfrute.',
+  'Con mucho gusto, vuelva cuando quiera.',
+  'Ahí le eché una ñapa, pa que vuelva.',
+], 6, PV);
+spread('cliente_fruteria', [
+  '¿Me da un jugo de mora en leche, bien frío?',
+  '¿Ese aguacate está pa hoy o pa mañana?',
+  'Me empaca una libra de tomate y dos de lulo.',
+], 6, PV);
+spread('frutero_charla', [
+  'Ese está pa hoy, mírelo cómo cede.',
+  'Ya le licúo, deme un momentico.',
+  'Y le doy la ñapa, pues, por ser usted.',
+], 6, PV);
+
 // v3.12: el gimnasio de la esquina del parque (también sin voz por ahora).
 spread('instructor', [
   '¡Quiubo! Bienvenido, ¿viene a entrenar o a averiguar?',

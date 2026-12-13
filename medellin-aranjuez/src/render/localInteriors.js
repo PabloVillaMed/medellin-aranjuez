@@ -99,6 +99,23 @@ const PLASTICO = [C(0.95, 0.95, 0.93), C(0.78, 0.12, 0.12), C(0.14, 0.32, 0.7)];
 const VIVOS = [C(0.85, 0.15, 0.12), C(0.95, 0.62, 0.2), C(0.15, 0.6, 0.5), C(0.92, 0.78, 0.3), C(0.25, 0.45, 0.65), C(0.5, 0.75, 0.2), C(1, 0.42, 0.55), C(0.95, 0.95, 0.92), C(0.4, 0.3, 0.6), C(0.97, 0.47, 0.05), C(0.12, 0.2, 0.36), C(1, 0.82, 0.4)];
 const DROGAS = [C(0.96, 0.96, 0.97), C(0.8, 0.9, 1), C(0.55, 0.82, 0.66), C(0.42, 0.65, 0.86), C(0.98, 0.84, 0.88), C(0.99, 0.9, 0.55)];
 const CANASTAS = [C(0.78, 0.1, 0.1), C(0.95, 0.72, 0.08), C(0.12, 0.35, 0.72), C(0.13, 0.48, 0.22)];
+// Carne (los cortes de la vitrina y del congelador de la carnicería) y la fruta de la frutería: [color, diámetro (m), largo/ancho].
+const CARNES = [C(0.62, 0.12, 0.1), C(0.72, 0.2, 0.16), C(0.85, 0.45, 0.42), C(0.92, 0.82, 0.76), C(0.5, 0.1, 0.08)];
+const FRUTAS = [
+  [C(0.95, 0.55, 0.08), 0.085, 1], // naranja
+  [C(0.98, 0.48, 0.04), 0.068, 1], // mandarina
+  [C(0.35, 0.65, 0.15), 0.05, 1.1], // limón
+  [C(0.85, 0.12, 0.08), 0.07, 0.9], // tomate de aliño
+  [C(0.16, 0.28, 0.1), 0.095, 1.35], // aguacate
+  [C(0.95, 0.68, 0.15), 0.1, 1.4], // mango
+  [C(0.95, 0.62, 0.15), 0.07, 1.15], // granadilla
+  [C(0.95, 0.58, 0.12), 0.065, 1], // lulo
+  [C(0.82, 0.74, 0.2), 0.08, 1.1], // maracuyá
+  [C(0.72, 0.84, 0.38), 0.07, 1.05], // guayaba
+  [C(0.35, 0.06, 0.14), 0.035, 1.1], // mora
+  [C(0.9, 0.55, 0.15), 0.13, 1.9], // papaya
+];
+const CANASTILLAS = [C(0.15, 0.45, 0.25), C(0.2, 0.3, 0.6), C(0.75, 0.2, 0.15), C(0.92, 0.75, 0.2)];
 const PAN = [C(0.85, 0.6, 0.3), C(0.92, 0.72, 0.4), C(0.75, 0.48, 0.22), C(0.96, 0.82, 0.55)];
 const PINTURAS = [C(0.95, 0.95, 0.93), C(0.85, 0.15, 0.12), C(0.15, 0.35, 0.7), C(0.95, 0.75, 0.15), C(0.2, 0.55, 0.3), C(0.95, 0.55, 0.65), C(0.55, 0.75, 0.9), C(0.9, 0.85, 0.7)];
 const CUERO_SILLA = [C(0.1, 0.1, 0.11), C(0.55, 0.07, 0.07), C(0.12, 0.2, 0.42)];
@@ -228,7 +245,7 @@ let MATS = null;
 function menusTableros() {
   const de = (id) => (LOCAL_SPOTS.find((l) => l.id === id)?.menu ?? []).map((m) => ({ name: m.name, price: m.price }));
   const gen = (t) => (MENUS_COMERCIO[t] ?? []).map((m) => ({ name: m.name, price: m.price }));
-  return { menuPapas: de('mandingas92'), menuGranizados: de('granizados92'), menuPanaderia: gen('panaderia'), menuComidas: gen('comidas'), menuBarberia: gen('barberia'), menuGimnasio: gen('gimnasio') };
+  return { menuPapas: de('mandingas92'), menuGranizados: de('granizados92'), menuPanaderia: gen('panaderia'), menuComidas: gen('comidas'), menuBarberia: gen('barberia'), menuGimnasio: gen('gimnasio'), menuCarniceria: gen('carniceria'), menuFruteria: gen('fruteria') };
 }
 
 /** Materiales de los comercios (uno por atlas, sin sombreado; compartidos por todos los locales y los frentes). */
@@ -676,6 +693,12 @@ export class LocalView {
         return this._mancuernero(it);
       case 'colchonetas':
         return this._colchonetas(it);
+      case 'meson':
+        return this._meson(it);
+      case 'ganchos':
+        return this._ganchos(it);
+      case 'fruteros':
+        return this._fruteros(it);
       default:
         return null;
     }
@@ -1711,7 +1734,7 @@ export class LocalView {
     this._fbox(F, 0.04, F.W - 0.04, 0.04, F.D - 0.04, y + h - 0.3, y + h - 0.28, { col: [0.95, 1.15, 1.35], skip: 'y-' }, this.comLuz);
     for (let k = 0; k < 14; k++) {
       const [x, z] = F.p(rng.range(0.1, F.W - 0.1), rng.range(0.1, F.D - 0.1));
-      this._i('caja', x, y + h - 0.28, z, rng.range(0.08, 0.14), rng.range(0.03, 0.08), rng.range(0.05, 0.1), rng.range(0, 3), rng.pick(VIVOS));
+      this._i('caja', x, y + h - 0.28, z, rng.range(0.08, 0.14), rng.range(0.03, 0.08), rng.range(0.05, 0.1), rng.range(0, 3), rng.pick(it.carne ? CARNES : VIVOS));
     }
     // Borde de arriba y las dos tapas de vidrio.
     for (const [u0, u1, w0, w1] of [[0, F.W, 0, 0.04], [0, F.W, F.D - 0.04, F.D], [0, 0.04, 0, F.D], [F.W - 0.04, F.W, 0, F.D], [F.W / 2 - 0.015, F.W / 2 + 0.015, 0, F.D]]) this._fbox(F, u0, u1, w0, w1, y + h - 0.06, y + h, { col: [0.85, 0.86, 0.88] });
@@ -1968,6 +1991,119 @@ export class LocalView {
     for (let k = 0; k < n; k++) {
       const x0 = it.x0 + k * w + 0.03;
       this.com.caja(x0, x0 + w - 0.06, it.y, it.y + 0.03, it.z0, it.z1, { col: k % 2 ? [0.1, 0.1, 0.12] : [0.12, 0.3, 0.62], skip: 'y-' });
+    }
+  }
+
+  /** Mesón de despiece (carnicería, v3.13): patas y sobre de acero, la tabla blanca, el tronco de picar, el molino y la barra de cuchillos en el muro. */
+  _meson(it) {
+    const F = marco(it);
+    const y = it.y;
+    const top = y + it.h;
+    const W = F.W;
+    const D = F.D;
+    const pata = [0.6, 0.62, 0.65];
+    for (const u of [0.05, W - 0.09]) for (const w of [0.05, D - 0.09]) this._fbox(F, u, u + 0.04, w, w + 0.04, y, top - 0.04, { col: pata });
+    this._fbox(F, 0.04, W - 0.04, 0.06, D - 0.06, y + 0.18, y + 0.21, { t: 'acero', col: ACERO });
+    this._fbox(F, 0, W, 0, D, top - 0.04, top, { t: 'acero', col: ACERO });
+    // El tronco de picar en una punta y el molino en la otra; la tabla blanca en la mitad.
+    const ut = it.tronco ? W - 0.4 : 0.4;
+    const um = it.tronco ? 0.45 : W - 0.45;
+    const [tx, tz] = F.p(ut, D * 0.5);
+    this.com.cyl(tx, top, tz, 0.22, 0.24, 0.2, [0.55, 0.38, 0.22], 14);
+    this.com.cyl(tx, top + 0.2, tz, 0.215, 0.215, 0.005, [0.86, 0.74, 0.58], 14);
+    const ua = Math.min(ut, um) + 0.5;
+    const ub = Math.max(ut, um) - 0.5;
+    if (ub - ua > 0.3) {
+      const uc = (ua + ub) / 2;
+      const l = Math.min(0.9, ub - ua);
+      this._fbox(F, uc - l / 2, uc + l / 2, 0.12, D - 0.15, top, top + 0.025, { col: [0.97, 0.97, 0.96] });
+      // Un corte encima, a medio porcionar.
+      this._fbox(F, uc - 0.16, uc + 0.12, 0.25, 0.42, top + 0.025, top + 0.08, { col: [0.68, 0.16, 0.12] });
+    }
+    const [mx, mz] = F.p(um, D * 0.55);
+    this._fbox(F, um - 0.14, um + 0.14, D * 0.4, D * 0.7, top, top + 0.32, { col: [0.82, 0.83, 0.85] });
+    this.com.cyl(mx, top + 0.32, mz, 0.1, 0.06, 0.12, ACERO, 12);
+    this._fbox(F, um - 0.12, um + 0.12, D * 0.12, D * 0.4, top + 0.16, top + 0.18, { col: ACERO });
+    // Barra de cuchillos en el muro, sobre el mesón.
+    const uk = it.tronco ? W - 1.1 : 0.7;
+    if (uk > 0.3 && uk < W - 0.6) {
+      this._fbox(F, uk, uk + 0.5, D - 0.03, D, top + 0.5, top + 0.55, { col: [0.15, 0.15, 0.16] });
+      for (let k = 0; k < 4; k++) {
+        const u = uk + 0.06 + k * 0.12;
+        this._fbox(F, u, u + 0.035, D - 0.05, D - 0.03, top + 0.3, top + 0.52, { col: [0.82, 0.84, 0.86] });
+        this._fbox(F, u, u + 0.035, D - 0.05, D - 0.03, top + 0.52, top + 0.62, { col: [0.12, 0.1, 0.09] });
+      }
+    }
+  }
+
+  /** Riel con las piezas colgadas de sus ganchos (carnicería): piernas, costillas, tocino y ristras de chorizo. */
+  _ganchos(it) {
+    const rng = makeRng(it.seed ?? 5);
+    const { x0, x1, z, y } = it;
+    const acero = [0.7, 0.72, 0.75];
+    this.com.caja(x0, x1, y, y + 0.04, z - 0.02, z + 0.02, { col: acero });
+    for (const x of [x0 + 0.05, x1 - 0.05]) this.com.caja(x - 0.02, x + 0.02, y, y + 0.04, z - 0.4, z, { col: acero });
+    for (let x = x0 + 0.25; x < x1 - 0.2; x += rng.range(0.34, 0.5)) {
+      this.com.caja(x - 0.006, x + 0.006, y - 0.12, y, z - 0.006, z + 0.006, { col: acero });
+      const yb = y - 0.12;
+      const q = rng.next();
+      if (q < 0.3) {
+        // Pierna con su capa de gordo arriba.
+        const h = rng.range(0.45, 0.6);
+        this.com.caja(x - 0.1, x + 0.1, yb - h, yb - 0.12, z - 0.08, z + 0.08, { col: rng.pick([[0.62, 0.13, 0.1], [0.7, 0.2, 0.15]]) });
+        this.com.caja(x - 0.09, x + 0.09, yb - 0.12, yb, z - 0.07, z + 0.07, { col: [0.93, 0.86, 0.78] });
+      } else if (q < 0.55) {
+        // Costilla: lámina roja con los huesos blancos.
+        const h = rng.range(0.38, 0.5);
+        this.com.caja(x - 0.15, x + 0.15, yb - h, yb, z - 0.025, z + 0.025, { col: [0.6, 0.12, 0.1] });
+        for (let k = 0; k < 5; k++) {
+          const yy = yb - 0.06 - k * (h / 5);
+          this.com.caja(x - 0.155, x + 0.155, yy - 0.025, yy, z - 0.03, z + 0.03, { col: [0.95, 0.92, 0.86] });
+        }
+      } else if (q < 0.75) {
+        // Tocino.
+        const h = rng.range(0.28, 0.36);
+        this.com.caja(x - 0.12, x + 0.12, yb - h, yb, z - 0.02, z + 0.02, { col: [0.95, 0.82, 0.76] });
+        this.com.caja(x - 0.121, x + 0.121, yb - h * 0.6, yb - h * 0.45, z - 0.022, z + 0.022, { col: [0.82, 0.38, 0.32] });
+      } else {
+        // Ristra de chorizos.
+        for (let k = 0; k < 7; k++) this._i('lata', x + (k % 2 ? 0.015 : -0.015), yb - 0.1 - k * 0.095, z, 0.05, 0.09, 0.05, 0, [0.55, 0.17, 0.1]);
+      }
+    }
+  }
+
+  /** Canastillas escalonadas de fruta (frutería): tres escalones de madera, una canastilla plástica por tramo y la fruta encima. */
+  _fruteros(it) {
+    const F = marco(it);
+    const rng = makeRng(it.seed ?? 9);
+    const W = F.W;
+    const D = F.D;
+    const pasos = D > 0.8 ? 3 : 2;
+    for (let s = 0; s < pasos; s++) {
+      const w0 = (s * D) / pasos;
+      const w1 = ((s + 1) * D) / pasos;
+      const v = it.h * (0.42 + (0.58 * s) / Math.max(1, pasos - 1)) - 0.12;
+      this._fbox(F, 0, W, w0, w1, it.y, it.y + v, { t: 'madera', col: MADERA, rep: 1.2 });
+      const n = Math.max(1, Math.floor((W - 0.06) / 0.42));
+      const cw = (W - 0.06) / n;
+      for (let k = 0; k < n; k++) {
+        const u0 = 0.03 + k * cw + 0.02;
+        const u1 = u0 + cw - 0.04;
+        const yb = it.y + v;
+        this._fbox(F, u0, u1, w0 + 0.02, w1 - 0.02, yb, yb + 0.1, { col: rng.pick(CANASTILLAS), skip: 'y+' });
+        const [col, d, larg] = rng.pick(FRUTAS);
+        // (La fruta menuda, como la mora, va de a montón: una capa del color y unas pocas encima.)
+        const paso = Math.max(d, 0.085);
+        if (paso > d * 1.3) this._fbox(F, u0 + 0.01, u1 - 0.01, w0 + 0.03, w1 - 0.03, yb + 0.06, yb + 0.06 + d * 0.8, { col });
+        const nu = Math.max(1, Math.floor((u1 - u0 - 0.02) / paso));
+        const nw = Math.max(1, Math.floor((w1 - w0 - 0.06) / (paso * larg)));
+        for (let i = 0; i < nu; i++)
+          for (let j = 0; j < nw; j++) {
+            const [x, z] = F.p(u0 + 0.01 + (i + 0.5) * ((u1 - u0 - 0.02) / nu) + rng.range(-0.01, 0.01), w0 + 0.03 + (j + 0.5) * ((w1 - w0 - 0.06) / nw));
+            // ('pan' es una esfera achatada al 0.62: se estira para que la fruta quede redonda.)
+            this._i('pan', x, yb + 0.07 - d * 0.3 + rng.range(0, 0.02), z, d, d / 0.62, d * larg, F.yaw + rng.range(-0.3, 0.3), col);
+          }
+      }
     }
   }
 

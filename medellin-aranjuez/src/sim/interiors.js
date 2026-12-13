@@ -113,7 +113,7 @@ export function localAbierto(h) {
  */
 export const COMERCIO = {
   /** Locales genéricos (avisos de facades.js SHOPS) que se vuelven accesibles, por tema; la suma es el total. */
-  CUPOS: { tienda: 9, panaderia: 5, drogueria: 2, cacharreria: 1, ferreteria: 2, barberia: 3, papeleria: 2 },
+  CUPOS: { tienda: 9, panaderia: 5, drogueria: 2, cacharreria: 1, ferreteria: 2, barberia: 3, papeleria: 2, carniceria: 2, fruteria: 2 },
   /** Calles donde se escogen los genéricos (las comerciales de cityLayout.js). */
   CALLES: ['Calle 92', 'Carrera 51', 'Carrera 52'],
   /** Distancia mínima (m) entre dos locales accesibles (genéricos con cualquiera). */
@@ -149,6 +149,8 @@ export const HORARIOS = {
   barberia: [9, 21],
   ferreteria: [7, 18],
   gimnasio: [5, 22],
+  carniceria: [7, 19],
+  fruteria: [6, 20],
 };
 
 /** Fondo (m) que usa cada tema (lo de atrás de la casa queda macizo, como bodega). */
@@ -163,10 +165,12 @@ export const COMERCIO_TEMAS = {
   barberia: { fondo: 7.0 },
   ferreteria: { fondo: 8 },
   gimnasio: { fondo: 9 },
+  carniceria: { fondo: 6.6 },
+  fruteria: { fondo: 6.8 },
 };
 
 /** Tema por tipo de aviso (segundo campo de facades.js SHOPS / LOCALES). */
-export const TEMA_POR_TIPO = { tienda: 'tienda', panaderia: 'panaderia', drogueria: 'drogueria', ferreteria: 'cacharreria', papeleria: 'papeleria', cafeteria: 'comidas', heladeria: 'comidas', ropa: 'almacen', peluqueria: 'barberia' };
+export const TEMA_POR_TIPO = { tienda: 'tienda', panaderia: 'panaderia', drogueria: 'drogueria', ferreteria: 'cacharreria', papeleria: 'papeleria', cafeteria: 'comidas', heladeria: 'comidas', ropa: 'almacen', peluqueria: 'barberia', carniceria: 'carniceria', fruteria: 'fruteria' };
 
 /**
  * Tema de un aviso genérico por su tipo y su nombre: los avisos de tipo
@@ -195,6 +199,8 @@ export const PLANES_LOCAL = {
   deportes: { tema: 'almacen', variante: 'deportes' },
   gorras52: { tema: 'almacen', variante: 'deportes' },
   gimnasio: { tema: 'gimnasio', variante: null },
+  // La carnicería con nombre de OpenStreetMap en la Cra. 52 (v3.13).
+  carniceria90: { tema: 'carniceria', variante: null },
 };
 
 /**
@@ -247,6 +253,19 @@ export const MENUS_COMERCIO = {
     { id: 'batido', name: 'Batido de proteína', desc: 'Con banano y avena', price: 25, heal: 20 },
     { id: 'mensualidad', name: 'Mensualidad', desc: 'Con rumba aeróbica los martes y jueves', price: 120, cosa: true },
   ],
+  carniceria: [
+    { id: 'molida', name: 'Libra de carne molida', desc: 'Pa las albóndigas de la casa', price: 22, cosa: true },
+    { id: 'costilla', name: 'Costilla de res', desc: 'Pal sancocho del domingo', price: 28, cosa: true },
+    { id: 'tocino', name: 'Tocino', desc: 'Pa los chicharrones', price: 18, cosa: true },
+    { id: 'chorizos', name: 'Chorizos', desc: 'La docena, de los santarrosanos', price: 30, cosa: true },
+    { id: 'gaseosa', name: 'Gaseosa', desc: 'Bien fría', price: 15, heal: 10 },
+  ],
+  fruteria: [
+    { id: 'jugo', name: 'Jugo de mora en leche', desc: 'Recién licuado', price: 12, heal: 15 },
+    { id: 'salpicon', name: 'Salpicón', desc: 'Con helado y queso', price: 18, heal: 20 },
+    { id: 'mango', name: 'Mango biche', desc: 'Picadito, con sal y limón', price: 8, heal: 8 },
+    { id: 'mandarinas', name: 'Bolsa de mandarinas', desc: 'Pa la casa', price: 10, cosa: true },
+  ],
   papeleria: [
     { id: 'minutos', name: 'Minutos a celular', desc: 'A cualquier operador', price: 5, cosa: true },
     { id: 'fotocopias', name: 'Fotocopias', desc: 'Blanco y negro, a doble cara', price: 3, cosa: true },
@@ -256,7 +275,7 @@ export const MENUS_COMERCIO = {
 };
 
 /** Rótulo de la tienda en la ventana de compra (main.js), por tema. */
-export const RUBROS = { tienda: 'Tienda de barrio', panaderia: 'Panadería', comidas: 'Comidas', almacen: 'Almacén de ropa', drogueria: 'Droguería', cacharreria: 'Cacharrería', papeleria: 'Papelería y minutos', barberia: 'Barbería', ferreteria: 'Ferretería', gimnasio: 'Gimnasio' };
+export const RUBROS = { tienda: 'Tienda de barrio', panaderia: 'Panadería', comidas: 'Comidas', almacen: 'Almacén de ropa', drogueria: 'Droguería', cacharreria: 'Cacharrería', papeleria: 'Papelería y minutos', barberia: 'Barbería', ferreteria: 'Ferretería', gimnasio: 'Gimnasio', carniceria: 'Carnicería', fruteria: 'Frutería' };
 
 /** ¿El interior `r` está abierto a la hora `h`? (los comercios por su horario; las discotecas de noche). */
 export function abiertoA(r, h) {
@@ -1471,6 +1490,52 @@ export const TEMAS_LOCAL = {
     deco(r, 'afiche', { tex: 'aficheCortes', x: muroO + L * 0.02, z: zt, y: r.y0 + Math.min(1.75, r.H - 0.9), w: 1.3, h: 0.65, dir: [L, 0] });
     deco(r, 'tv', { x: muroO + L * 0.32, z: Math.min(r.Z1 - 0.5, zt + 1.0), y: r.y0 + Math.min(2.3, r.H - 0.55), mira: [L * 0.8, -0.6] });
     deco(r, 'zocalo', { tex: 'baldosaPared', h: 1.2 });
+  },
+  /**
+   * Carnicería (v3.13): la vitrina refrigerada de lado a lado con los cortes,
+   * la balanza y la registradora encima; detrás, el mesón de despiece de
+   * acero con la tabla, el tronco de picar y el molino, y el riel con las
+   * piezas colgadas de sus ganchos encima. Baldosa blanca hasta arriba, el
+   * congelador, la nevera de gaseosas y el tablero de precios.
+   */
+  carniceria(r, rng) {
+    const m = mostradorAlFrente(r, { cliente: 2.8, alto: 1.15, frente: 'vitrina-carne', encima: ['balanza', 'registradora'], fondo: false, costados: false, kind: 'blanco' });
+    caja(r, 'meson', r.X0 + 0.1, r.X1 - 0.1, r.Z0, r.Z0 + 0.7, r.y0, 0.92, { dir: [0, 1], tronco: m.s > 0 ? 0 : 1 });
+    deco(r, 'ganchos', { x0: r.X0 + 0.35, x1: r.X1 - 0.35, z: r.Z0 + 0.38, y: r.y0 + Math.min(2.3, r.H - 0.4), seed: rng.int(1, 1e6) });
+    // El congelador de la carne congelada y la nevera de gaseosas, contra los muros del lado de los clientes.
+    poner(r, 'congelador', contraMuros(r, m, 0.66, 1.0), r.y0, 0.88, { carne: true });
+    poner(r, 'nevera', contraMuros(r, m, 0.72, 0.72), r.y0, 1.95);
+    clientesMostrador(r, m);
+    const zc = paredLibre(r, m.s, 0.95, m.cz1 + 0.2, r.Z1 - 0.4, r.y0 + 1.3);
+    if (zc !== null) deco(r, 'afiche', { tex: 'menuCarniceria', x: m.s > 0 ? r.X1 - 0.02 : r.X0 + 0.02, z: zc, y: r.y0 + 1.85, w: 0.95, h: 0.6, dir: [-m.s, 0] });
+    deco(r, 'afiche', { tex: 'menuCarniceria', x: (r.X0 + r.X1) / 2, z: r.Z0 + 0.03, y: r.y0 + Math.min(2.75, r.H - 0.25), w: Math.min(1.6, (r.X1 - r.X0) * 0.45), h: 0.42, dir: [0, 1] });
+    const zk = paredLibre(r, -m.s, 0.5, m.cz1 + 0.2, r.Z1 - 0.4, r.y0 + 1.45);
+    if (zk !== null) deco(r, 'afiche', { tex: 'calendario', x: m.s > 0 ? r.X0 + 0.02 : r.X1 - 0.02, z: zk, y: r.y0 + 1.75, w: 0.4, h: 0.52, dir: [m.s, 0] });
+    deco(r, 'zocalo', { tex: 'baldosaPared', h: Math.min(2.2, r.H - 0.5) });
+  },
+  /**
+   * Frutería (v3.13): el mostrador con la balanza, las licuadoras y los vasos
+   * de los jugos; canastillas escalonadas de fruta contra el fondo y contra
+   * los muros, racimos de plátano colgados, la nevera de las pulpas y una
+   * mesita para tomarse el jugo. Tablero con los precios.
+   */
+  fruteria(r, rng) {
+    const m = mostradorAlFrente(r, { cliente: 3.3, alto: 1.0, frente: 'canasta', encima: ['balanza', 'licuadoras', 'vasos', 'registradora'], fondo: false, costados: false, kind: 'madera' });
+    caja(r, 'fruteros', r.X0 + 0.05, r.X1 - 0.05, r.Z0, r.Z0 + 1.0, r.y0, 1.15, { dir: [0, 1], seed: rng.int(1, 1e6) });
+    let n = 0;
+    for (const lado of [-m.s, m.s]) {
+      const f = poner(r, 'fruteros', contraMuros(r, m, 0.95, Math.min(2.0, r.Z1 - m.cz1 - 1.6), [lado]), r.y0, 0.95, { seed: rng.int(1, 1e6) });
+      if (!f) continue;
+      // Una clienta escogiendo la fruta.
+      if (n++ === 0) r.spots.clientes.push(spot(r, lado > 0 ? f.x0 - 0.55 : f.x1 + 0.55, (f.z0 + f.z1) / 2, r.y0, lado, 0, { rol: 'mira', female: rng.chance(0.7) }));
+    }
+    poner(r, 'nevera', contraMuros(r, m, 0.72, 0.72), r.y0, 1.95);
+    mesaClientes(r, m, rng, {});
+    clientesMostrador(r, m);
+    // Racimos de plátano y de bananito colgados sobre el mostrador.
+    for (const dx of [-1.2, 1.0]) if (m.px + dx > m.mx0 + 0.3 && m.px + dx < m.mx1 - 0.3) deco(r, 'platanos', { x: m.px + dx, z: m.cz0 + 0.15, y: r.y0 + r.H });
+    deco(r, 'afiche', { tex: 'menuFruteria', x: (r.X0 + r.X1) / 2, z: r.Z0 + 0.03, y: r.y0 + Math.min(2.2, r.H - 0.5), w: Math.min(1.6, (r.X1 - r.X0) * 0.45), h: 0.62, dir: [0, 1] });
+    deco(r, 'zocalo', { tex: 'baldosaPared', h: 1.0 });
   },
   /**
    * Gimnasio de barrio (v3.12): la recepción al fondo del lado de la puerta

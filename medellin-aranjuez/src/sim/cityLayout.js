@@ -2511,7 +2511,8 @@ export const LOCAL_SPOTS = [
       { id: 'tinto', name: 'Tinto', desc: 'Pa aguantar la partida', price: 10, heal: 5 },
     ],
   },
-  { id: 'carniceria90', name: 'Carnicería La 90', at: [-140, -90] },
+  // (v3.13: se entra; el menú es el de las carnicerías, sim/interiors.js.)
+  { id: 'carniceria90', name: 'Carnicería La 90', at: [-140, -90], menu: MENUS_COMERCIO.carniceria, desc: 'Res, cerdo y chorizos santarrosanos, porcionados al gusto.' },
   // La tienda de la abuela del protagonista (historia, capítulo 1).
   {
     id: 'abuela',
