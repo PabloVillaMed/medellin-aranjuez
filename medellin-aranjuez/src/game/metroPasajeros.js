@@ -298,17 +298,21 @@ export class MetroPasajeros {
       q.ruta = [{ s: d.s, t: d.t }, { s: d.s + this.rng.range(-1, 1), t: t2 }, ...RAMPA];
     }
     let k = 0;
-    for (const q of E.gente) {
-      if (q.estado !== 'espera') continue;
-      let d = P[0];
-      for (const o of P) if (Math.abs(o.s - q.s) < Math.abs(d.s - q.s)) d = o;
-      q.estado = 'sube';
-      // (El que quedó lejos de la puerta corre.)
-      q.vel = Math.min(PASAJEROS.corre, Math.max(PASAJEROS.apuro, Math.abs(d.s - q.s) / 7));
-      q.demora = 1.6 + k++ * 0.45 + this.rng.range(0, 0.5);
-      const off = this.rng.range(-0.5, 0.5);
-      q.ruta = [{ s: d.s + off, t: d.t }, { s: d.s, t: d.tBus }];
-    }
+    for (const q of E.gente) if (q.estado === 'espera') this._subir(E, q, 1.6 + k++ * 0.45);
+  }
+
+  /** Uno que esperaba se sube por la puerta más cercana, después de `demora` segundos. */
+  _subir(E, q, demora) {
+    const P = E.bus.puertas;
+    let d = P[0];
+    for (const o of P) if (Math.abs(o.s - q.s) < Math.abs(d.s - q.s)) d = o;
+    q.reaborda = false;
+    q.estado = 'sube';
+    // (El que quedó lejos de la puerta corre.)
+    q.vel = Math.min(PASAJEROS.corre, Math.max(PASAJEROS.apuro, Math.abs(d.s - q.s) / 7));
+    q.demora = demora + this.rng.range(0, 0.5);
+    const off = this.rng.range(-0.5, 0.5);
+    q.ruta = [{ s: d.s + off, t: d.t }, { s: d.s, t: d.tBus }];
   }
 
   /** No alcanzó a subir: vuelve a esperar, y si quedó entre el borde y el bus, camina de vuelta a la plataforma. */
@@ -318,6 +322,8 @@ export class MetroPasajeros {
     if (Math.abs(q.t) <= tz && q.s >= s0 && q.s <= s1) return;
     q.estado = 'llega';
     q.ruta = [{ s: Math.min(s1, Math.max(s0, q.s)), t: Math.sign(q.t) * tz * 0.8 }];
+    // (Si fue un empujón y el bus vuelve a quedar quieto, al llegar a la plataforma lo intenta otra vez.)
+    q.reaborda = true;
   }
 
   _esperar(q) {
@@ -345,7 +351,17 @@ export class MetroPasajeros {
     const w = q.ruta[0];
     if (!w) {
       st.speed = 0;
-      if (q.estado === 'llega') q.estado = 'espera';
+      if (q.estado === 'llega') {
+        q.estado = 'espera';
+        // Volvió a la plataforma después de un empujón: si el bus sigue parado, se sube.
+        if (q.reaborda) {
+          q.reaborda = false;
+          if (E.bus) {
+            this._subir(E, q, 0.3);
+            return;
+          }
+        }
+      }
       if (q.estado === 'sube' || q.estado === 'puerta') {
         // Adentro del bus.
         this.subieron++;

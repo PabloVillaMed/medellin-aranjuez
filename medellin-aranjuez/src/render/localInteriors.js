@@ -1942,8 +1942,8 @@ export class LocalView {
     const fierro = [0.16, 0.16, 0.18];
     for (const u of [0.04, W / 2 - 0.03, W - 0.1]) this._fbox(F, u, u + 0.06, 0.05, D - 0.05, y, y + 0.82, { col: fierro });
     for (const [yy, w0, w1] of [[0.42, 0.05, D - 0.05], [0.78, 0.15, D - 0.05]]) {
-      this._fbox(F, 0.02, W - 0.02, w0, w0 + 0.04, yy - 0.03, yy, { col: fierro });
-      this._fbox(F, 0.02, W - 0.02, w1 - 0.04, w1, yy - 0.03, yy, { col: fierro });
+      this._fbox(F, 0.02, W - 0.02, w0, w0 + 0.04, y + yy - 0.03, y + yy, { col: fierro });
+      this._fbox(F, 0.02, W - 0.02, w1 - 0.04, w1, y + yy - 0.03, y + yy, { col: fierro });
     }
     const n = Math.max(4, Math.floor((W - 0.2) / 0.22));
     for (let piso = 0; piso < 2; piso++) {

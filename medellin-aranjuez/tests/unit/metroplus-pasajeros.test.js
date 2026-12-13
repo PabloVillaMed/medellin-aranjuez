@@ -260,6 +260,30 @@ describe('gente del Metroplús', () => {
     }
   });
 
+  it('tras un empujón, quien volvió a la plataforma se sube cuando el bus queda quieto otra vez', () => {
+    const E = estaciones[1];
+    const { world, bus, game } = mundoFalso(E, 1);
+    const mp = new MetroPasajeros(game, 5);
+    const dt = 1 / 30;
+    for (let t = 0; t < 2; t += dt) mp.update(dt);
+    world.vehicles.push(bus);
+    bus.bus.espera = 60;
+    bus.bus.ultima = { x: E.x, z: E.z };
+    for (let t = 0; t < 15 && !mp.E.gente.some((q) => q.estado === 'puerta'); t += dt) mp.update(dt);
+    const enHueco = mp.E.gente.filter((q) => q.estado === 'puerta');
+    expect(enHueco.length).toBeGreaterThan(0);
+    // Un empujón de un cuadro: vuelven a la plataforma...
+    bus.state.forwardSpeed = 6;
+    mp.update(dt);
+    bus.state.forwardSpeed = 0;
+    expect(enHueco.every((q) => q.estado === 'espera' || q.estado === 'llega')).toBe(true);
+    // ...y como el bus sigue parado, al llegar se suben.
+    const antes = mp.subieron;
+    for (let k = 0; k < 20 && enHueco.some((q) => mp.E.gente.includes(q)); k += dt) mp.update(dt);
+    for (const q of enHueco) expect(mp.E.gente.includes(q)).toBe(false);
+    expect(mp.subieron).toBeGreaterThanOrEqual(antes + enHueco.length);
+  });
+
   it('un susto suelta a la persona y se suelta todo al alejarse', () => {
     const E = estaciones[0];
     const { world, game } = mundoFalso(E, 1);

@@ -1698,6 +1698,7 @@ export class Game {
     if (poi.id === 'armeria') return 'Presiona <kbd>E</kbd> para comprar armas, munición y chaleco.';
     if (poi.type === 'ropa') return `Presiona <kbd>E</kbd> para ver la ropa de <b>${poi.name}</b>.`;
     if (poi.type === 'food') return `Presiona <kbd>E</kbd> para pedir en <b>${poi.name}</b>${m && !this.missions.completed.has(m.id) ? ' (tienen un encargo para vos)' : ''}.`;
+    if (poi.type === 'service' && poi.menu?.length) return `Presiona <kbd>E</kbd> para ver los planes de <b>${poi.name}</b>.`;
     if (poi.id === 'hospital') return 'Presiona <kbd>E</kbd> para curarte ($200).';
     if (poi.id === 'taller') return this.player.inVehicle ? 'Presiona <kbd>E</kbd> para reparar el vehículo ($300).' : m ? `Presiona <kbd>E</kbd> para iniciar: <b>${m.title}</b> ($${m.reward}).` : null;
     if (m) return `Presiona <kbd>E</kbd> para iniciar la misión: <b>${m.title}</b> (recompensa $${m.reward.toLocaleString('es-CO')}).`;
@@ -1707,7 +1708,8 @@ export class Game {
   interact(poi) {
     const p = this.player;
     if (this.storyDir.onInteract(poi)) return;
-    if (poi.id === 'armeria' || poi.type === 'food' || poi.type === 'ropa') return this.openShop(poi);
+    // (Un servicio con menú, como el gimnasio, también vende: shopItems arma su lista.)
+    if (poi.id === 'armeria' || poi.type === 'food' || poi.type === 'ropa' || (poi.type === 'service' && poi.menu?.length)) return this.openShop(poi);
     if (poi.id === 'hospital') {
       if (p.health >= 100) return this.hud.toast('Estás sano, parce.');
       if (p.money < 200) return this.hud.toast('No te alcanza la plata.');
