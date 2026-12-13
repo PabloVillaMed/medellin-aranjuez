@@ -249,7 +249,82 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 // ---------------------------------------------------------------- mapa
-$('fullmap').addEventListener('click', (e) => {
+// Zoom: rueda del mouse, pellizco con dos dedos, botones + − ⌖ y teclas + − 0.
+// Arrastrar (mouse o un dedo) mueve el mapa; un toque o clic sin arrastrar marca el destino.
+const mapaCanvas = $('fullmap');
+const redibujarMapa = () => game.hud.drawFullMap(game._hudState());
+const dedos = new Map(); // pointerId -> {x, y}
+let arrastre = 0; // px movidos desde que se apoyó (para no marcar destino al arrastrar)
+let pellizco = null; // {d, x, y}: distancia y punto medio de los dos dedos
+let saltarClic = false;
+const medio = () => {
+  const [a, b] = [...dedos.values()];
+  return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+};
+mapaCanvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  game.hud.mapZoom(Math.exp(-dy * 0.0015), e.clientX, e.clientY);
+  redibujarMapa();
+}, { passive: false });
+mapaCanvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  mapaCanvas.setPointerCapture?.(e.pointerId);
+  dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (dedos.size === 1) arrastre = 0;
+  if (dedos.size === 2) pellizco = medio();
+});
+mapaCanvas.addEventListener('pointermove', (e) => {
+  const d = dedos.get(e.pointerId);
+  if (!d) return;
+  const dx = e.clientX - d.x;
+  const dy = e.clientY - d.y;
+  d.x = e.clientX;
+  d.y = e.clientY;
+  if (dedos.size >= 2 && pellizco) {
+    const m = medio();
+    if (pellizco.d > 0 && m.d > 0) game.hud.mapZoom(m.d / pellizco.d, m.x, m.y);
+    game.hud.mapPan(m.x - pellizco.x, m.y - pellizco.y);
+    pellizco = m;
+    arrastre = Infinity;
+  } else {
+    arrastre += Math.hypot(dx, dy);
+    if (arrastre > 6) game.hud.mapPan(dx, dy);
+  }
+  redibujarMapa();
+});
+const soltarDedo = (e) => {
+  if (!dedos.has(e.pointerId)) return;
+  dedos.delete(e.pointerId);
+  if (dedos.size < 2) pellizco = null;
+  if (arrastre > 6) saltarClic = true;
+};
+mapaCanvas.addEventListener('pointerup', soltarDedo);
+mapaCanvas.addEventListener('pointercancel', soltarDedo);
+for (const b of document.querySelectorAll('#map-screen [data-zoom]')) {
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const z = b.dataset.zoom;
+    if (z === 'center') game.hud.mapCenterOnPlayer();
+    else game.hud.mapZoom(z === 'in' ? 1.4 : 1 / 1.4);
+    game.audio.ui('tick');
+    redibujarMapa();
+  });
+}
+window.addEventListener('keydown', (e) => {
+  if (game.state !== 'map') return;
+  if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') game.hud.mapZoom(1.4);
+  else if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') game.hud.mapZoom(1 / 1.4);
+  else if (e.key === '0' || e.code === 'Numpad0') game.hud.mapCenterOnPlayer();
+  else return;
+  e.preventDefault();
+  redibujarMapa();
+});
+mapaCanvas.addEventListener('click', (e) => {
+  if (saltarClic) {
+    saltarClic = false;
+    return;
+  }
   const w = game.hud.fullMapToWorld(e.clientX, e.clientY);
   game.setWaypoint(w.x, w.z);
   game.audio.ui('tick');
@@ -259,6 +334,7 @@ $('fullmap').addEventListener('contextmenu', (e) => {
   // Con el dedo, la pulsación larga también llega como contextmenu: marca el
   // destino igual que el toque (borrarlo es solo del clic derecho).
   if (e.pointerType === 'touch' || document.documentElement.classList.contains('touch-on')) {
+    if (arrastre > 6) return; // (arrastrando o pellizcando: no es una pulsación larga)
     const w = game.hud.fullMapToWorld(e.clientX, e.clientY);
     game.setWaypoint(w.x, w.z);
     game.audio.ui('tick');

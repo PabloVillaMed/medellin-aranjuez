@@ -268,6 +268,12 @@ export class Pickups {
 
   _collect(it, player) {
     const g = this.game;
+    // Lo de una misión (el bolso de la tienda, la carpeta): sin plata, avisa a quien lo soltó.
+    if (it.onCollect) {
+      it.onCollect();
+      g.audio.ui('ok');
+      return true;
+    }
     switch (it.type) {
       case 'cash':
         g.addMoney(it.amount);

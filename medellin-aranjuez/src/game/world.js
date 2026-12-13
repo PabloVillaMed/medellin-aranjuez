@@ -657,7 +657,7 @@ export class World {
         const nav = v.kind === 'police' && v.chasing ? v.nav : null;
         const blocked = nav?.mode === 'pursue' ? Infinity : obstacleAhead(s, aheadList, 14, s.spec.width / 2 + 0.2);
         const opts = apOpts;
-        opts.cruise = v.panic > 0 ? 17 : v.cruise;
+        opts.cruise = v.fugitivo ? v.cruise : v.panic > 0 ? 17 : v.cruise; // (el que huye en una misión va a su ritmo)
         opts.blockedAhead = v.bus && !nav ? this._paradaBus(v, blocked, dt) : blocked;
         // Al final del carril del Metroplús (la ruta sigue fuera del mapa): sale
         // y vuelve a entrar subiendo si nadie lo ve; si no, espera en la punta.

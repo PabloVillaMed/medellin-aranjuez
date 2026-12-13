@@ -7,6 +7,7 @@ import { frameCorners } from '../sim/geom2d.js';
 import { yawFromDir } from '../sim/math.js';
 import { WEAPONS } from '../sim/weapons.js';
 import { STAR_SVG, preloadWeaponIcons, weaponIconHtml } from './icons.js';
+import { MAP_ZOOM, centerView, createMapView, panView, screenToMap, viewTransform, zoomAt } from './mapView.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,6 +40,7 @@ export class Hud {
     this.mapCanvas = this._prerenderMap();
     this.fullmap = $('fullmap');
     this.fctx = this.fullmap.getContext('2d');
+    this.mapView = createMapView(); // zoom y desplazamiento del mapa completo (ui/mapView.js)
     this.route = null;
     this.fps = { frames: 0, t: 0, value: 0 };
     preloadWeaponIcons(WEAPONS.map((w) => w.id));
@@ -251,12 +253,18 @@ export class Hud {
     const S = this.fullmap.width;
     ctx.fillStyle = '#101315';
     ctx.fillRect(0, 0, S, S);
-    const k = S / this.mapCanvas.width;
-    ctx.drawImage(this.mapCanvas, 0, 0, S, (this.mapCanvas.height * S) / this.mapCanvas.width);
+    const W = this.mapCanvas.width;
+    const H = this.mapCanvas.height;
+    const T = viewTransform(this.mapView, S, W, H);
+    ctx.imageSmoothingEnabled = T.s < 2;
+    ctx.drawImage(this.mapCanvas, T.ox, T.oy, W * T.s, H * T.s);
+    ctx.imageSmoothingEnabled = true;
     const toS = (x, z) => {
       const m = this.worldToMap(x, z);
-      return { x: m.u * k, y: m.v * k };
+      return { x: m.u * T.s + T.ox, y: m.v * T.s + T.oy };
     };
+    const fuera = (q) => q.x < -60 || q.y < -30 || q.x > S + 30 || q.y > S + 30;
+    const ms = this.game.missions;
     if (this.route) {
       ctx.strokeStyle = '#b98ae8';
       ctx.lineWidth = 4;
@@ -271,7 +279,17 @@ export class Hud {
     ctx.font = "600 14px 'Barlow Condensed', Arial";
     for (const poi of this.game.city.pois) {
       const s = toS(poi.x, poi.z);
+      if (fuera(s)) continue;
       const st = POI_STYLE[poi.type] ?? POI_STYLE.landmark;
+      // Un encargo por hacer aquí: anillo dorado (sin misión en curso).
+      const m = !ms.active ? ms.available(poi.id) : null;
+      if (m && !ms.completed.has(m.id)) {
+        ctx.strokeStyle = POI_STYLE.mission.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 13, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.fillStyle = st.color;
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.lineWidth = 1.5;
@@ -324,13 +342,43 @@ export class Hud {
     $('map-legend').innerHTML = `Lugares descubiertos <b>${this.game.discovered.size}/${this.game.city.pois.length}</b><span>${dot(POI_STYLE.landmark.color)}Lugares</span><span>${dot(POI_STYLE.shop.color)}Tienda</span><span>${dot(POI_STYLE.food.color)}Comida</span><span>${dot(POI_STYLE.service.color)}Servicios</span><span>${dot(POI_STYLE.mission.color)}Misiones</span>`;
   }
 
-  /** Convierte un clic en el mapa completo a coordenadas del mundo. */
-  fullMapToWorld(clientX, clientY) {
+  /** Punto de la pantalla -> punto del canvas del mapa completo. */
+  _fullMapPoint(clientX, clientY) {
     const r = this.fullmap.getBoundingClientRect();
-    const sx = ((clientX - r.left) / r.width) * this.fullmap.width;
-    const sy = ((clientY - r.top) / r.height) * this.fullmap.height;
-    const k = this.fullmap.width / this.mapCanvas.width;
-    return { x: sx / k / MAP_SCALE + this.mapOrigin.minX, z: sy / k / MAP_SCALE + this.mapOrigin.minZ };
+    return { x: ((clientX - r.left) / (r.width || 1)) * this.fullmap.width, y: ((clientY - r.top) / (r.height || 1)) * this.fullmap.height };
+  }
+
+  /** Convierte un clic en el mapa completo a coordenadas del mundo (con el zoom). */
+  fullMapToWorld(clientX, clientY) {
+    const q = this._fullMapPoint(clientX, clientY);
+    const m = screenToMap(this.mapView, q.x, q.y, this.fullmap.width, this.mapCanvas.width, this.mapCanvas.height);
+    return { x: m.u / MAP_SCALE + this.mapOrigin.minX, z: m.v / MAP_SCALE + this.mapOrigin.minZ };
+  }
+
+  /** Zoom del mapa completo alrededor de un punto de la pantalla (sin punto: el centro). */
+  mapZoom(factor, clientX = null, clientY = null) {
+    const S = this.fullmap.width;
+    const q = clientX === null ? { x: S / 2, y: S / 2 } : this._fullMapPoint(clientX, clientY);
+    zoomAt(this.mapView, factor, q.x, q.y, S, this.mapCanvas.width, this.mapCanvas.height);
+  }
+
+  /** Arrastra el mapa completo (dx, dy en píxeles de la pantalla). */
+  mapPan(dx, dy) {
+    const r = this.fullmap.getBoundingClientRect();
+    const k = this.fullmap.width / (r.width || 1);
+    panView(this.mapView, dx * k, dy * k, this.fullmap.width, this.mapCanvas.width, this.mapCanvas.height);
+  }
+
+  /** Centra el mapa completo en el jugador (acerca un poco si estaba lejos). */
+  mapCenterOnPlayer() {
+    const p = this.game.player;
+    const m = this.worldToMap(p.x, p.z);
+    if (this.mapView.zoom < 2.5) this.mapView.zoom = 2.5;
+    centerView(this.mapView, m.u, m.v, this.fullmap.width, this.mapCanvas.width, this.mapCanvas.height);
+  }
+
+  get mapZoomLevel() {
+    return { zoom: this.mapView.zoom, min: MAP_ZOOM.min, max: MAP_ZOOM.max };
   }
 
   // --------------------------------------------------------- DOM

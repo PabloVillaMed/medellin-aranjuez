@@ -1,6 +1,15 @@
 // Misiones: domicilio contrarreloj, carrera de motos por checkpoints, "limpiar
-// el parche" y los encargos de los locales típicos (mandingas, granizados…).
-// Máquina de estados pura; el juego ejecuta los eventos.
+// el parche", los encargos de los locales típicos (mandingas, granizados…), las
+// de la historia (solo se ofrecen cuando la historia llega a ellas: `story`) y
+// las que empiezan por un evento y no tienen dador (`giver: null`, como el
+// raponazo del comienzo). Máquina de estados pura; el juego ejecuta los eventos.
+//
+// Tipos de etapa:
+//   goto / checkpoint  llegar a `target` (radio `radius`; `requireVehicle`)
+//   eliminate          que no quede nadie de la pandilla de la misión
+//   chase              alcanzar al que huye: ctx.flags.caught (el juego lo
+//                      persigue con game/persecucion.js); ctx.flags.escaped falla
+//   flag               esperar a que el juego levante ctx.flags[flag]
 
 import { dist2D } from './math.js';
 
@@ -132,6 +141,114 @@ export function createMissionDefs(city) {
       stages: tour.map((id, k) => ({ kind: 'goto', target: poi(id), radius: 10, text: `Foto ${k + 1}/${tour.length}: ${poi(id).name}` })),
     };
   }
+  // ---- La que abre la historia: el raponazo frente a la tienda (opcional, sin dador).
+  if (poi('abuela')) {
+    defs.raponazo = {
+      id: 'raponazo',
+      title: 'Raponazo en la 92',
+      giver: null,
+      reward: 800,
+      spawnVehicle: 'moto',
+      spawnAt: 'abuela',
+      spawnHelp: 'La moto del primo (<kbd>F</kbd>): ¡alcanza al fletero! Pégatele hasta que se rinda o tumba la moto.',
+      spawnChase: { vehicle: 'moto', at: 'abuela' },
+      escapeText: 'Se te voló el fletero',
+      stages: [
+        { kind: 'chase', text: 'Alcanza al fletero: pégatele hasta que se rinda o tumba la moto' },
+        { kind: 'flag', flag: 'recovered', text: 'Recoge el bolso con la plata de la tienda' },
+        { kind: 'goto', target: poi('abuela'), radius: 5, text: 'Devuélvele la plata a Doña Rosa' },
+      ],
+    };
+  }
+  // ---- Encargos sueltos del barrio.
+  if (has('huertos', 'abuela')) {
+    defs.huerta = {
+      id: 'huerta',
+      title: 'Mercado de la huerta',
+      giver: 'huertos',
+      reward: 650,
+      stages: [{ kind: 'goto', target: poi('abuela'), radius: 5, text: 'Lleva la cosecha de los Huertos de Moravia a la Tienda Doña Rosa antes de que se marchite', timeLimit: legTime([poi('huertos'), poi('abuela')], 10, 45) }],
+    };
+  }
+  if (has('terminal', 'mirador')) {
+    defs.pasajero = {
+      id: 'pasajero',
+      title: 'Carrera desde la Terminal',
+      giver: 'terminal',
+      reward: 1300,
+      spawnVehicle: 'taxi',
+      spawnAt: 'terminal',
+      spawnHelp: 'El taxi está parqueado (<kbd>F</kbd>): el turista quiere ver el valle desde arriba.',
+      stages: [{ kind: 'checkpoint', target: poi('mirador'), radius: 10, requireVehicle: true, text: 'Lleva al turista en taxi al Mirador de Aranjuez', timeLimit: legTime([poi('terminal'), poi('mirador')], 12, 50) }],
+    };
+  }
+  // ---- Las de la historia (capítulos 2 y 3).
+  if (has('marinillos')) {
+    defs.cobradores = {
+      id: 'cobradores',
+      title: 'Los cobradores',
+      giver: 'marinillos',
+      story: true,
+      reward: 1500,
+      spawnGang: { at: poi('marinillos'), count: 3 },
+      stages: [
+        { kind: 'goto', target: poi('marinillos'), radius: 25, text: 'Los cobradores del gota a gota están azarando a Doña Gloria: llega a la panadería' },
+        { kind: 'eliminate', text: 'Saca a los cobradores de la cuadra' },
+        { kind: 'goto', target: poi('marinillos'), radius: 5, text: 'Vuelve donde Doña Gloria' },
+      ],
+    };
+  }
+  const firmas = [
+    ['iglesia', 'el párroco de San Nicolás'],
+    ['cayetano', 'los vecinos de San Cayetano'],
+    ['huertos', 'los de los Huertos Comunitarios'],
+    ['comfama', 'el combo del coliseo de Comfama'],
+  ].filter(([id]) => poi(id));
+  if (poi('biblioteca') && firmas.length >= 3) {
+    defs.firmas = {
+      id: 'firmas',
+      title: 'Firmas del barrio',
+      giver: 'biblioteca',
+      story: true,
+      reward: 1000,
+      stages: [
+        ...firmas.map(([id, who], k) => ({ kind: 'goto', target: poi(id), radius: 9, text: `Firma ${k + 1}/${firmas.length}: ${who} (${poi(id).name})` })),
+        { kind: 'goto', target: poi('biblioteca'), radius: 6, text: 'Devuélvele la planilla a Marta en la biblioteca' },
+      ],
+    };
+  }
+  if (has('policia')) {
+    defs.papeles = {
+      id: 'papeles',
+      title: 'Los papeles del local',
+      giver: 'policia',
+      story: true,
+      reward: 2500,
+      spawnVehicle: 'moto',
+      spawnAt: 'policia',
+      spawnHelp: 'El inspector te presta la moto de la inspección (<kbd>F</kbd>): ¡que no se escape la camioneta!',
+      spawnChase: { vehicle: 'camioneta', at: 'policia' },
+      escapeText: 'El Mono Arcila se escapó con los papeles',
+      stages: [
+        { kind: 'chase', text: 'Alcanza la camioneta del Mono Arcila y oblígalo a parar' },
+        { kind: 'flag', flag: 'recovered', text: 'Recoge la carpeta con la escritura falsa' },
+        { kind: 'goto', target: poi('policia'), radius: 6, text: 'Lleva la carpeta a la Inspección de Policía' },
+      ],
+    };
+  }
+  if (has('museo', 'cultural', 'parque')) {
+    defs.mural = {
+      id: 'mural',
+      title: 'Un mural pa\' la novena',
+      giver: 'museo',
+      story: true,
+      reward: 1200,
+      stages: [
+        { kind: 'goto', target: poi('cultural'), radius: 7, text: 'Recoge las pinturas en el Centro Cultural de Moravia' },
+        { kind: 'goto', target: poi('parque'), radius: 9, text: 'Lleva las pinturas al Parque de Aranjuez antes de que empiece la novena', timeLimit: legTime([poi('cultural'), poi('parque')], 11, 45) },
+      ],
+    };
+  }
   return defs;
 }
 
@@ -141,15 +258,28 @@ export class MissionSystem {
     this.active = null;
     this.completed = new Set();
     this.lastResult = null;
+    // Misiones de la historia ya ofrecidas (las pone la historia cada cuadro).
+    this.unlocked = new Set();
   }
 
   get stage() {
     return this.active ? this.active.def.stages[this.active.stage] : null;
   }
 
+  /** ¿Se puede ofrecer esta misión ahora? (las de la historia, solo desbloqueadas) */
+  offered(def) {
+    return !!def && !(def.story && !this.unlocked.has(def.id));
+  }
+
+  /**
+   * La misión que ofrece un lugar (o null): primero la de la historia que toque,
+   * después las que falten por hacer y, si ya se hicieron todas, la primera
+   * (los encargos sueltos se pueden repetir; las de la historia no).
+   */
   available(poiId) {
-    if (this.active) return null;
-    return Object.values(this.defs).find((d) => d.giver === poiId) ?? null;
+    if (this.active || !poiId) return null;
+    const here = Object.values(this.defs).filter((d) => d.giver === poiId && this.offered(d));
+    return here.find((d) => d.story && !this.completed.has(d.id)) ?? here.find((d) => !this.completed.has(d.id)) ?? here.find((d) => !d.story) ?? null;
   }
 
   start(id) {
@@ -157,8 +287,9 @@ export class MissionSystem {
     if (!def || this.active) return [];
     this.active = { def, stage: 0, timer: def.timeLimit ?? def.stages[0].timeLimit ?? null, elapsed: 0 };
     const events = [{ type: 'start', mission: def }];
-    if (def.spawnVehicle) events.push({ type: 'spawnVehicle', vehicle: def.spawnVehicle, at: def.spawnAt ?? 'taller' });
+    if (def.spawnVehicle) events.push({ type: 'spawnVehicle', vehicle: def.spawnVehicle, at: def.spawnAt ?? 'taller', help: def.spawnHelp ?? null });
     if (def.spawnGang) events.push({ type: 'spawnGang', ...def.spawnGang });
+    if (def.spawnChase) events.push({ type: 'spawnChase', ...def.spawnChase });
     events.push({ type: 'objective', text: def.stages[0].text, target: def.stages[0].target ?? null });
     return events;
   }
@@ -171,7 +302,7 @@ export class MissionSystem {
     return [{ type: 'fail', mission: def, reason }];
   }
 
-  /** ctx = {x, z, inVehicle, gangAlive, dead} */
+  /** ctx = {x, z, inVehicle, gangAlive, dead, flags: {caught, escaped, recovered}} */
   update(dt, ctx) {
     if (!this.active) return [];
     const a = this.active;
@@ -190,6 +321,11 @@ export class MissionSystem {
       } else if (dist2D(ctx.x, ctx.z, st.target.x, st.target.z) <= st.radius) done = true;
     } else if (st.kind === 'eliminate') {
       done = ctx.gangAlive === 0;
+    } else if (st.kind === 'chase') {
+      if (ctx.flags?.escaped) return this.cancel(a.def.escapeText ?? 'Se te voló');
+      done = !!ctx.flags?.caught;
+    } else if (st.kind === 'flag') {
+      done = !!ctx.flags?.[st.flag];
     }
     if (done) {
       events.push({ type: 'stageComplete', index: a.stage });

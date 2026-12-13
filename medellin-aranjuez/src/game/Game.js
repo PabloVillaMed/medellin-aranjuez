@@ -60,6 +60,7 @@ import { Companions } from './companions.js';
 import { Tumbables } from './destructibles.js';
 import { Bolsas } from './bolsas.js';
 import { StoryDirector } from './storyDirector.js';
+import { Persecucion } from './persecucion.js';
 import { Boarding, BOARD_SETTLE, BOARD_SETTLE_MAX } from './boarding.js';
 import { playerStyle, purchaseGestures, EMOTES, nextEmote } from '../sim/animSelect.js';
 import { Hud } from '../ui/hud.js';
@@ -332,6 +333,7 @@ export class Game {
     this._initBirds();
     this._initAnimals();
     this.storyDir = new StoryDirector(this); // historia: cinemáticas, abuela y objetivos
+    this.persecucion = new Persecucion(this); // persecuciones de las misiones (el raponazo, los papeles)
     this.radio = new RadioSystem(this); // radio de los vehículos y parlantes de los locales
     this.wheel = new WeaponWheel(this);
     this.postfx = new PostFX(this.renderer, this.scene, this.camera, this.quality);
@@ -590,7 +592,9 @@ export class Game {
     this.missions.completed.clear();
     this.stats = { kills: 0, missions: 0, distance: 0, playTime: 0 };
     this.env.setTime(16.5);
-    this.storyDir.story.restore({ chapter: 'cap1', step: -1 });
+    this.storyDir.reset();
+    this.missions.unlocked.clear();
+    this.persecucion.end();
     if (save) {
       this.storyDir.restore(save.story);
       p.money = save.money ?? 500;
@@ -1553,7 +1557,8 @@ export class Game {
   // ================================================================ misiones
   _updateMissions(dt) {
     const p = this.player;
-    const ctx = { x: p.x, z: p.z, inVehicle: p.inVehicle, gangAlive: this.gang.filter((g) => g.alive).length, dead: p.dead };
+    this.persecucion.update(dt);
+    const ctx = { x: p.x, z: p.z, inVehicle: p.inVehicle, gangAlive: this.gang.filter((g) => g.alive).length, dead: p.dead, flags: this.persecucion.flags };
     this._handleMissionEvents(this.missions.update(dt, ctx));
     const a = this.missions.active;
     this.hud.missionTimer(a && a.timer !== null ? Math.max(0, a.timer) : null);
@@ -1595,20 +1600,24 @@ export class Game {
           const poi = this.city.pois.find((x) => x.id === e.at) ?? this.city.pois.find((x) => x.id === 'taller');
           const lp = this.world.lanePointNear(poi.x - 8, poi.z);
           // La del pique es la moto de siempre; la de los domicilios lleva caja.
-          const variant = e.vehicle === 'moto' ? (e.at === 'taller' ? 'moto' : 'domicilio') : defaultVariant(e.vehicle);
+          const variant = e.vehicle === 'moto' ? (e.at === 'mandingas92' ? 'domicilio' : 'moto') : defaultVariant(e.vehicle);
           const v = new VehicleEntity(this.world, e.vehicle, lp.x, lp.z, lp.yaw, { kind: 'parked', color: 0xd62828, variant });
           this.world.vehicles.push(v);
           this.player.lastVehicle = v;
-          this.hud.help(e.at === 'taller' ? 'Súbete a la moto roja (<kbd>F</kbd>) y pasa por todos los checkpoints antes de que se acabe el tiempo.' : 'Ahí está la moto roja del negocio (<kbd>F</kbd>): haz las entregas antes de que se enfríe el pedido.', 7);
+          this.hud.help(e.help ?? (e.at === 'taller' ? 'Súbete a la moto roja (<kbd>F</kbd>) y pasa por todos los checkpoints antes de que se acabe el tiempo.' : 'Ahí está la moto roja del negocio (<kbd>F</kbd>): haz las entregas antes de que se enfríe el pedido.'), 7);
           break;
         }
         case 'spawnGang':
           this.gang = this.world.spawnGang(e.at, e.count);
           break;
+        case 'spawnChase':
+          this.persecucion.start(e);
+          break;
         case 'complete':
           this.addMoney(e.reward);
           this.stats.missions++;
           this.hud.big('¡MISIÓN CUMPLIDA!', `+$${e.reward.toLocaleString('es-CO')}`, 'gold', 4);
+          this.storyDir.onMissionComplete(e.id ?? e.mission?.id);
           this._endMission();
           this.save();
           break;
@@ -1624,6 +1633,7 @@ export class Game {
   }
 
   _endMission() {
+    this.persecucion.end();
     this.hud.objective('');
     this.target = null;
     this.effects.removeMarker('mission');
@@ -1660,6 +1670,7 @@ export class Game {
     }
     // E con el carro detenido junto a una dama de compañía: la invita (va antes
     // que los locales; solo atiende la tecla cuando ofrece "E para invitarla").
+    if (a.interact && !p.dead && this.storyDir.acceptOffer()) return; // el raponazo del comienzo
     if (a.interact && !p.dead && this.companions.interact()) return;
     // E junto a la barra de una discoteca: un guaro (game/interiors.js).
     if (a.interact && !p.dead && this.interiors?.pedirGuaro()) return;

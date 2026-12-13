@@ -9,7 +9,11 @@ describe('misiones', () => {
   it('cada misión la ofrece un punto de interés existente', () => {
     const c = city();
     const defs = createMissionDefs(c);
-    for (const d of Object.values(defs)) expect(c.pois.some((p) => p.id === d.giver)).toBe(true);
+    for (const d of Object.values(defs)) {
+      // El raponazo no tiene dador: lo ofrece la historia al terminar la entrada.
+      if (d.id === 'raponazo') expect(d.giver).toBeNull();
+      else expect(c.pois.some((p) => p.id === d.giver), d.id).toBe(true);
+    }
   });
 
   it('domicilio: recoger, entregar y cobrar', () => {
@@ -136,5 +140,67 @@ describe('locales típicos y sus encargos', () => {
     ms.start('granizado');
     expect(ms.active.timer).toBeGreaterThan(30);
     expect(types(ms.update(ms.active.timer + 1, { x: 0, z: 0 }))).toEqual(['fail']);
+  });
+});
+
+describe('misiones nuevas y de la historia', () => {
+  const pos = (c, id) => {
+    const p = c.pois.find((q) => q.id === id);
+    return { x: p.x, z: p.z };
+  };
+
+  it('hay encargos nuevos y las de la historia esperan su capítulo', () => {
+    const c = city();
+    const defs = createMissionDefs(c);
+    for (const id of ['raponazo', 'huerta', 'pasajero', 'cobradores', 'firmas', 'papeles', 'mural']) expect(defs[id], id).toBeDefined();
+    const ms = new MissionSystem(defs);
+    // Sin desbloquear, el lugar no ofrece la misión de la historia.
+    expect(ms.available('marinillos')?.id).not.toBe('cobradores');
+    ms.unlocked.add('cobradores');
+    expect(ms.available('marinillos').id).toBe('cobradores');
+    // Los encargos sueltos se ofrecen desde el comienzo.
+    expect(ms.available('huertos').id).toBe('huerta');
+    expect(ms.available('terminal').id).toBe('pasajero');
+  });
+
+  it('raponazo: moto para perseguir, persecución, recoger el bolso y devolverlo', () => {
+    const c = city();
+    const ms = new MissionSystem(createMissionDefs(c));
+    const evs = ms.start('raponazo');
+    expect(evs.find((e) => e.type === 'spawnVehicle')).toMatchObject({ vehicle: 'moto', at: 'abuela' });
+    expect(evs.find((e) => e.type === 'spawnVehicle').help).toContain('fletero');
+    expect(evs.find((e) => e.type === 'spawnChase')).toMatchObject({ vehicle: 'moto', at: 'abuela' });
+    const flags = { caught: false, escaped: false, recovered: false };
+    const at = pos(c, 'abuela');
+    expect(ms.update(1, { ...at, flags })).toEqual([]);
+    flags.caught = true;
+    expect(types(ms.update(0.1, { ...at, flags }))).toEqual(['stageComplete', 'objective']);
+    expect(ms.update(0.1, { ...at, flags })).toEqual([]); // falta recoger el bolso
+    flags.recovered = true;
+    ms.update(0.1, { x: 0, z: 0, flags });
+    const done = ms.update(0.1, { ...at, flags });
+    expect(types(done)).toContain('complete');
+    expect(ms.completed.has('raponazo')).toBe(true);
+  });
+
+  it('persecución: si se escapa, la misión falla', () => {
+    const c = city();
+    const ms = new MissionSystem(createMissionDefs(c));
+    ms.unlocked.add('papeles');
+    ms.start('papeles');
+    const evs = ms.update(0.1, { x: 0, z: 0, flags: { escaped: true } });
+    expect(types(evs)).toEqual(['fail']);
+    expect(evs[0].reason).toContain('Mono Arcila');
+    expect(ms.active).toBeNull();
+  });
+
+  it('firmas: cuatro firmas y vuelta a la biblioteca', () => {
+    const c = city();
+    const defs = createMissionDefs(c);
+    const ms = new MissionSystem(defs);
+    ms.unlocked.add('firmas');
+    ms.start('firmas');
+    for (const st of defs.firmas.stages) ms.update(0.1, { x: st.target.x, z: st.target.z });
+    expect(ms.completed.has('firmas')).toBe(true);
   });
 });

@@ -1101,12 +1101,47 @@ h3 {
   opacity: 0.7;
 }
 
+.map-wrap {
+  position: relative;
+  display: flex;
+}
+
 #fullmap {
   max-height: 82vh;
   max-width: 90vw;
   aspect-ratio: 1;
   border-radius: 6px;
   cursor: crosshair;
+  touch-action: none; /* el pellizco y el arrastre son del mapa, no de la página */
+}
+
+.map-zoom {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.map-zoom button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-family: var(--hud-cond);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  background: rgba(10, 14, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-zoom button:hover {
+  background: rgba(40, 46, 50, 0.9);
 }
 
 #map-legend span {
