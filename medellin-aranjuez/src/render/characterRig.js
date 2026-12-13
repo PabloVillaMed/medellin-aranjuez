@@ -45,6 +45,7 @@ import { pintaDiaria } from '../sim/ropa.js';
 import { makeRng } from '../sim/rng.js';
 import { suavizarPesos } from './pesosSuaves.js';
 import { groundHeight } from '../sim/terrain.js';
+import { MOTO } from '../sim/vehiclePhysics.js';
 
 export { ProceduralRig, buildWeaponMesh };
 // Utilidades de pose para las actividades (render/activityPoses.js).
@@ -1333,7 +1334,9 @@ export class SkinnedRig {
     const ride = driving === 'moto' ? this.root.parent?.userData.ride : null;
     this.footDown = damp(this.footDown, ride && Math.abs(ride.speed) < RIDE.footDownSpeed ? 1 : 0, 5, step);
     // Giro (+ a la izquierda): de la inclinación y, despacio, del manubrio.
-    const giroT = ride ? clamp((ride.lean ?? 0) / RIDE.turnLean - ((ride.steer ?? 0) / RIDE.turnSteer) * (1 - smoothstep(clamp(Math.abs(ride.speed) / RIDE.turnSlow, 0, 1))), -1, 1) : 0;
+    // Casi quieta, la moto se recuesta sola sobre el pie (MOTO.stopLean): eso no es girar.
+    const apoyo = ride ? MOTO.stopLean * (1 - clamp(Math.abs(ride.speed ?? 0) / MOTO.stopSpeed, 0, 1)) : 0;
+    const giroT = ride ? clamp(((ride.lean ?? 0) - apoyo) / RIDE.turnLean - ((ride.steer ?? 0) / RIDE.turnSteer) * (1 - smoothstep(clamp(Math.abs(ride.speed) / RIDE.turnSlow, 0, 1))), -1, 1) : 0;
     this.giro = damp(this.giro ?? 0, giroT, RIDE.turnRate, step);
     // Agachado sobre el tanque a alta velocidad (no en caballito).
     const tuckT = ride && !(ride.wheelie > 0.05) ? smoothstep(clamp((Math.abs(ride.speed) - RIDE.tuckFrom) / (RIDE.tuckFull - RIDE.tuckFrom), 0, 1)) : 0;
@@ -1837,7 +1840,9 @@ export class SkinnedRig {
       if (down > 0.01) {
         // Al piso de verdad (la moto está ladeada): en la punta del pie, afuera y un poco adelante.
         const ground = toW({ x: peg.x + Math.sign(peg.x || -1) * RIDE.footOut, y: 0, z: peg.z - RIDE.footFwd });
-        ground.y = veh.getWorldPosition(_rv[2]).y + RIDE.ankleUp;
+        // El piso bajo el pie (en la loma no es el mismo que bajo la moto).
+        this._pisoPie = groundHeight(ground.x, ground.z, veh.getWorldPosition(_rv[2]).y + 0.5);
+        ground.y = this._pisoPie + RIDE.ankleUp;
         ankle.lerp(ground, down);
         pole = pole.lerp(right.clone().multiplyScalar(s * 0.6).add(fwd), down);
       }
@@ -1883,7 +1888,7 @@ export class SkinnedRig {
       if (s < 0 && ride === veh.userData.ride) {
         // ¿Alcanzó el piso? Lo que le falte se lo da ladeando más la moto (de a poco).
         const dedo = B[`Bip01_${side}_Toe0`] ?? foot;
-        const falta = down > 0.5 ? dedo.getWorldPosition(_rv[2]).y - (veh.getWorldPosition(_rv[1]).y + 0.025) : -0.1;
+        const falta = down > 0.5 ? dedo.getWorldPosition(_rv[2]).y - ((this._pisoPie ?? veh.getWorldPosition(_rv[1]).y) + 0.025) : -0.1;
         this.apoyoExtra = clamp((this.apoyoExtra ?? 0) + 0.25 * falta, 0, RIDE.standExtra);
       }
     }

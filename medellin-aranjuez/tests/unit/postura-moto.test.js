@@ -9,6 +9,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import fs from 'fs';
 import * as THREE from 'three';
+import { groundHeight } from '../../src/sim/terrain.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assets } from '../../src/render/assets.js';
@@ -62,6 +63,8 @@ beforeAll(async () => {
 /** Monta al jugador como Game._seatPlayer y lo anima `n` cuadros con la moto a `speed` m/s. */
 function montar({ speed = 9, lean = 0, steer = 0, n = 90 } = {}) {
   const view = new R.VehicleView('moto', { variant: 'moto' });
+  // Sobre el piso, como en el juego (en el origen el terreno no está en y = 0).
+  view.group.position.y = groundHeight(0, 0, 10);
   const scene = new THREE.Scene();
   scene.add(view.group);
   const rig = new R.CharacterRig(R.PLAYER_LOOK);
@@ -136,13 +139,19 @@ describe('postura en la moto', () => {
     const { ride, view, mundo, local } = montar({ speed: 0 });
     expect(ride.apoyo).toBeGreaterThan(0.15);
     expect(ride.apoyo).toBeLessThan(0.32);
-    const suelo = view.group.position.y;
     const dedo = mundo('Bip01_L_Toe0');
+    // El piso bajo el pie (no bajo la moto: en la loma cambia).
+    const suelo = groundHeight(dedo.x, dedo.z, view.group.position.y + 0.5);
     expect(dedo.y - suelo).toBeLessThan(0.05);
     expect(dedo.y - suelo).toBeGreaterThan(-0.01);
     expect(dedo.y).toBeLessThan(mundo('Bip01_L_Foot').y);
     // El derecho sigue en su estribera.
     expect(Math.abs(local('Bip01_R_Toe0').y - ride.pegs[1].y)).toBeLessThan(0.09);
+  });
+
+  it('parado y recostado sobre el pie: no cuenta como giro', () => {
+    const { rig } = montar({ speed: 0, lean: 0.06 });
+    expect(Math.abs(rig.giro)).toBeLessThan(0.03);
   });
 
   it('al girar: el codo de adentro baja, el de afuera se abre y el pecho mira a la curva', () => {
