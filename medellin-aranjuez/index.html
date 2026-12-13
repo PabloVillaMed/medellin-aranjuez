@@ -74,8 +74,15 @@
 
     <!-- Mapa completo -->
     <div id="map-screen" class="overlay hidden">
-      <div class="map-header"><h2>Aranjuez · Comuna 4</h2><span>Clic: marcar destino (GPS) · M/Esc: cerrar</span></div>
-      <canvas id="fullmap" width="900" height="900"></canvas>
+      <div class="map-header"><h2>Aranjuez · Comuna 4</h2><span>Clic: marcar destino (GPS) · Rueda o +/−: zoom · Arrastrar: mover · M/Esc: cerrar</span></div>
+      <div class="map-wrap">
+        <canvas id="fullmap" width="900" height="900"></canvas>
+        <div class="map-zoom">
+          <button type="button" data-zoom="in" aria-label="Acercar el mapa">+</button>
+          <button type="button" data-zoom="out" aria-label="Alejar el mapa">−</button>
+          <button type="button" data-zoom="center" aria-label="Centrar el mapa en mí">⌖</button>
+        </div>
+      </div>
       <div id="map-legend"></div>
     </div>
 

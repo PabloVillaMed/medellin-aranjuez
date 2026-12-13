@@ -1,7 +1,8 @@
 // La historia dentro del juego: la cinemática de entrada (con los mismos
 // actores del juego: el jugador, la abuela sentada frente a su tienda, el
 // barrio vivo alrededor), las voces y subtítulos de la historia, el objetivo
-// en pantalla cuando no hay una misión activa y la escena final del capítulo.
+// en pantalla cuando no hay una misión activa, la escena final de cada
+// capítulo y el raponazo del comienzo, que se ofrece y es opcional.
 
 import * as THREE from 'three';
 import { groundHeight } from '../sim/terrain.js';
@@ -9,19 +10,30 @@ import { dist2D } from '../sim/math.js';
 import { makeRng } from '../sim/rng.js';
 import { CharacterRig, randomLook } from '../render/characterRig.js';
 import { StorySystem } from './story.js';
-import { CHAPTER_1, STORY_CAST, STORY_LINE, storyVoiceFile } from './storyLines.js';
+import { CHAPTERS, MISSION_LINES, STORY_CAST, STORY_LINE, storyVoiceFile } from './storyLines.js';
+
+/** El raponazo del comienzo: cuánto dura la oferta (s) y a qué distancia se pierde. */
+export const OFERTA_RAPONAZO = { t: 16, lejos: 40 };
 
 const WALK = 1.35; // m/s, paso tranquilo en las tomas
 const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
 const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 
+/** Tarjeta de título de un capítulo ("Capítulo 1: El regreso"). */
+const chapterCard = (ch) => {
+  const [a, b] = ch.title.split(':');
+  return `<small>${a}</small>${(b ?? '').trim().toUpperCase()}`;
+};
+
 export class StoryDirector {
   constructor(game) {
     this.game = game;
-    this.story = new StorySystem(CHAPTER_1);
+    this.story = new StorySystem(CHAPTERS);
     this.cinematic = null;
     this.buffers = new Map();
     this.speaking = null;
+    this.queue = []; // líneas por decir, una tras otra (fuera de las cinemáticas)
+    this.offer = null; // el raponazo del comienzo, mientras se ofrece
     this.el = document.getElementById('cine');
     this.subEl = document.getElementById('cine-sub');
     this.titleEl = document.getElementById('cine-title');
@@ -125,6 +137,24 @@ export class StoryDirector {
     return u;
   }
 
+  /** Dice varias líneas seguidas (reemplaza las que faltaban por decir). */
+  sayQueue(ids) {
+    const list = (ids ?? []).filter((id) => STORY_LINE[id]);
+    if (!list.length) return;
+    this.preload(list);
+    this.queue = list.slice(1);
+    this.say(list[0]);
+  }
+
+  /** Dice estas líneas después de las que ya se están diciendo. */
+  sayAfter(ids) {
+    const list = (ids ?? []).filter((id) => STORY_LINE[id]);
+    if (!list.length) return;
+    if (!this.speaking && !this.queue.length) return this.sayQueue(list);
+    this.preload(list);
+    this.queue.push(...list);
+  }
+
   stopSpeaking() {
     const u = this.speaking;
     if (!u) return;
@@ -140,7 +170,16 @@ export class StoryDirector {
 
   _tickSpeech(dt) {
     const u = this.speaking;
-    if (!u) return;
+    if (!u) {
+      if (this.queue.length && !this.cinematic) {
+        this._gap = (this._gap ?? 0) + dt;
+        if (this._gap > 0.35) {
+          this._gap = 0;
+          this.say(this.queue.shift());
+        }
+      }
+      return;
+    }
     u.t += dt;
     if (u.t >= u.dur) {
       u.done = true;
@@ -180,7 +219,11 @@ export class StoryDirector {
     this._tickSpeech(dt);
     this._placeAbuela(dt);
     if (this.cinematic || g.state !== 'playing') return;
+    this._updateOffer(dt);
     if (this.story.step < 0) return;
+    // La misión de la historia que toca se ofrece en su lugar (las demás de la historia no).
+    const pm = this.story.pendingMission;
+    if (pm) g.missions.unlocked.add(pm);
     for (const e of this.story.update({ completed: g.missions.completed, money: g.player.money })) this._event(e);
     // Objetivo y marcador de la historia solo si no hay una misión en curso.
     const active = !!g.missions.active;
@@ -204,12 +247,22 @@ export class StoryDirector {
         } else {
           g.target = null;
           g.effects.removeMarker('mission');
-          if (e.hint) g.hud.help(e.hint, 6);
+          // La pista se muestra una vez por paso (el texto cambia con cada peso),
+          // y no encima del aviso del raponazo mientras se ofrece.
+          const key = `${this.story.ch}:${this.story.step}`;
+          if (e.hint && this._hinted !== key && !this.offer) {
+            this._hinted = key;
+            g.hud.help(e.hint, 6);
+          }
         }
         break;
       }
       case 'line':
+        this.queue = [];
         this.say(e.id);
+        break;
+      case 'lines':
+        this.sayAfter(e.ids); // (sin cortar lo que se está diciendo)
         break;
       case 'pay':
         g.player.money -= e.amount;
@@ -220,7 +273,7 @@ export class StoryDirector {
         g.hud.objective('');
         g.target = null;
         g.effects.removeMarker('mission');
-        this.playFinale();
+        this.playFinale(e.chapter);
         break;
       default:
         break;
@@ -238,13 +291,50 @@ export class StoryDirector {
   /** Aviso de la historia en el mensaje de E (o null). */
   prompt(poi) {
     const st = this.story.current;
-    if (st?.kind === 'talk' && st.poi === poi.id) return `Presiona <kbd>E</kbd> para darle la plata del arriendo a tu abuela ($${CHAPTER_1.rent.toLocaleString('es-CO')}).`;
+    if (st?.kind === 'talk' && st.poi === poi.id) return `Presiona <kbd>E</kbd> para ${st.prompt ?? 'hablar'}.`;
     return null;
   }
 
   onMissionStart(id) {
-    const st = this.story.current;
-    if (st?.kind === 'mission' && st.mission === id) this.say('oscar-01');
+    const l = MISSION_LINES[id]?.start;
+    if (l) this.sayQueue(l);
+  }
+
+  onMissionComplete(id) {
+    const l = MISSION_LINES[id]?.complete;
+    if (l) this.sayQueue(l);
+  }
+
+  // ------------------------------------------------------------ el raponazo (opcional)
+  /** Al terminar la entrada: un fletero se lleva la plata del día. Perseguirlo es opcional. */
+  offerRaponazo() {
+    const g = this.game;
+    if (!g.missions.defs.raponazo || g.missions.completed.has('raponazo') || g.missions.active) return;
+    this.offer = { t: OFERTA_RAPONAZO.t };
+    g.hud.help('<b class="hl">¡Raponazo!</b> El fletero se va con la plata de la tienda. Presiona <kbd>E</kbd> para perseguirlo (opcional) o déjalo ir.', OFERTA_RAPONAZO.t);
+  }
+
+  /** E mientras se ofrece el raponazo: arranca la persecución (true = se atendió). */
+  acceptOffer() {
+    if (!this.offer) return false;
+    this.offer = null;
+    this.story._shown = null;
+    const g = this.game;
+    g._handleMissionEvents(g.missions.start('raponazo'));
+    return true;
+  }
+
+  _updateOffer(dt) {
+    const o = this.offer;
+    if (!o) return;
+    const g = this.game;
+    o.t -= dt;
+    const lejos = dist2D(g.player.x, g.player.z, this.seat.x, this.seat.z) > OFERTA_RAPONAZO.lejos;
+    if (o.t > 0 && !lejos && !g.missions.active && !g.player.dead) return;
+    // Lo dejó ir: la abuela lo consuela y la vida sigue (nada queda marcado).
+    this.offer = null;
+    this.story._shown = null; // vuelve a mostrar el objetivo, ahora con su pista
+    if (!g.missions.active && !lejos) this.sayQueue(['rapo-deje']);
   }
 
   serialize() {
@@ -254,6 +344,15 @@ export class StoryDirector {
   restore(data) {
     this.story.restore(data);
     if (this.story.step < 0) this.story.start();
+  }
+
+  /** Partida nueva: la historia desde el principio. */
+  reset() {
+    this.story = new StorySystem(CHAPTERS);
+    this.offer = null;
+    this.queue = [];
+    this._hinted = null;
+    this.stopSpeaking();
   }
 
   // ------------------------------------------------------------ cinemáticas
@@ -338,10 +437,10 @@ export class StoryDirector {
         focus: P,
       },
       {
-        // La abuela: conversación frente a la tienda (plano y contraplano).
+        // La abuela: conversación frente a la tienda (plano y contraplano), y el raponazo.
         minDur: 4,
         hour: 17.7,
-        lines: ['intro-03', 'intro-04', 'intro-05', 'intro-06', 'intro-07'],
+        lines: ['intro-03', 'intro-04', 'intro-05', 'intro-06', 'intro-07', 'intro-08', 'intro-09'],
         actor: { from: walkB, to: stand, face: faceAbuela, walkDur: 2 },
         cam: (u, a, spk) => {
           const s = this.seat;
@@ -355,11 +454,19 @@ export class StoryDirector {
       },
     ];
     this.preload(shots.flatMap((s) => s.lines ?? []));
-    this._run(shots, { title: `<small>${CHAPTER_1.title.split(':')[0]}</small>${CHAPTER_1.title.split(':')[1].trim().toUpperCase()}`, end: { x: stand.x, z: stand.z, yaw: faceAbuela }, onEnd: () => this.story.start() });
+    this._run(shots, {
+      title: chapterCard(CHAPTERS[0]),
+      end: { x: stand.x, z: stand.z, yaw: faceAbuela },
+      onEnd: () => {
+        this.story.start();
+        this.offerRaponazo();
+      },
+    });
   }
 
-  /** Escena final del capítulo: le entrega la plata a la abuela. */
-  playFinale() {
+  /** Escena final del capítulo, frente a la tienda de la abuela. */
+  playFinale(chapter = this.story.chapter) {
+    const fin = chapter.finale ?? { lines: [], title: chapterCard(chapter) };
     const F = this.front;
     const s = this.seat;
     const p = this.game.player;
@@ -369,7 +476,8 @@ export class StoryDirector {
     const shots = [
       {
         minDur: 3,
-        lines: ['final-01', 'final-02'],
+        hour: fin.hour,
+        lines: fin.lines,
         actor: { from: at, to: stand, face, walkDur: 1.2 },
         cam: (u, a) => {
           const gy = groundHeight(s.x, s.z);
@@ -379,12 +487,24 @@ export class StoryDirector {
         focus: s,
       },
     ];
-    this.preload(['final-01', 'final-02']);
-    this._run(shots, { title: '<small>Fin del capítulo 1</small>EL REGRESO<em>Aranjuez sigue siendo tu casa</em>', end: { x: stand.x, z: stand.z, yaw: face } });
+    this.preload(fin.lines);
+    this._run(shots, {
+      title: fin.title,
+      end: { x: stand.x, z: stand.z, yaw: face },
+      onEnd: () => {
+        // Sigue el capítulo siguiente (si hay), con su título.
+        if (this.story.nextChapter()) {
+          const [a, b] = this.story.chapter.title.split(':');
+          this.game.hud.big((b ?? '').trim().toUpperCase(), a, 'gold', 4);
+        }
+      },
+    });
   }
 
   _run(shots, opts) {
     const g = this.game;
+    this.queue = [];
+    this.offer = null;
     if (g.player.vehicle) g.exitVehicle(true);
     this.cinematic = { shots, opts, i: -1, t: 0, lineIdx: 0, speech: null, skip: false, ending: null, focus: { x: 0, y: 0, z: 0, inVehicle: false, speed: 0, dead: false } };
     g.hud.show(false);
