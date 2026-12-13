@@ -792,5 +792,79 @@
         34
       ]
     }
+  },
+  "gimnasio_parque": {
+    "file": "models/utileria/gimnasio_parque.glb",
+    "use": "Gimnasio al aire libre de la esquina del Parque de Aranjuez (muro de grama sintética y máquinas de tubo verde limón)",
+    "name": "Gimnasio al aire libre del Parque de Aranjuez",
+    "sources": [
+      "Modelado para este juego en Blender: assets-src/utileria/gimnasio_parque.blend (script gimnasio_parque.py; las posiciones salen de src/sim/gimnasioParque.json)",
+      "Observación en Street View (sep. 2025) de la esquina de la Calle 93 con la Carrera 49A, junto al tótem, anotada a mano (muro de grama, máquinas verde limón, torre gris)"
+    ],
+    "authors": [
+      "Proyecto Medellín: Aranjuez"
+    ],
+    "license": "Igual que el juego",
+    "triangles": {
+      "cerca": 2990,
+      "lejos": 120
+    },
+    "bytes": 42872,
+    "extras": {
+      "size": [
+        11.6,
+        2.8,
+        4.4
+      ]
+    }
+  },
+  "rampa_estacion": {
+    "file": "models/utileria/rampa_estacion.glb",
+    "use": "Segunda rampa de la estación del Metroplús Parque de Aranjuez (punta norte, barandas blancas con pasamanos naranja)",
+    "name": "Rampa norte de la estación Metroplús Parque de Aranjuez",
+    "sources": [
+      "Modelado para este juego en Blender: assets-src/estaciones/rampa_estacion.blend (script rampa_estacion.py, en el marco de estacion_metroplus.glb)",
+      "Observación en Street View (sep. 2025) desde la Carrera 49A, foto que mandó el usuario (rampa con barandas blancas y pasamanos naranja)"
+    ],
+    "authors": [
+      "Proyecto Medellín: Aranjuez"
+    ],
+    "license": "Igual que el juego",
+    "triangles": {
+      "cerca": 816
+    },
+    "bytes": 12420,
+    "extras": {
+      "size": [
+        9,
+        2,
+        4.13
+      ]
+    }
+  },
+  "cancha_parque": {
+    "file": "models/utileria/cancha_parque.glb",
+    "use": "Cancha mallada de microfútbol de la esquina norte del Parque de Aranjuez (muro turquesa, estructura blanca con malla, kioscos de lata)",
+    "name": "Cancha mallada del Parque de Aranjuez",
+    "sources": [
+      "Modelado para este juego en Blender: assets-src/utileria/cancha_parque.blend (script cancha_parque.py; las medidas salen de src/sim/canchaParque.json)",
+      "Observación en Street View (sep. 2025) desde la Carrera 49A, foto que mandó el usuario (muro turquesa, estructura blanca con riostras, malla, pared amarilla y kioscos)"
+    ],
+    "authors": [
+      "Proyecto Medellín: Aranjuez"
+    ],
+    "license": "Igual que el juego",
+    "triangles": {
+      "cerca": 4580,
+      "lejos": 132
+    },
+    "bytes": 63936,
+    "extras": {
+      "size": [
+        20,
+        6.2,
+        13.5
+      ]
+    }
   }
 }

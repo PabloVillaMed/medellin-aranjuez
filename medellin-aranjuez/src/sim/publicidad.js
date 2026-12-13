@@ -17,7 +17,7 @@ import { distToPolyEdge, pointAlong, pointInPoly, polyCentroid } from './geom2d.
 import { MUPIS, VALLAS, marcaPorPosicion } from './marcas.js';
 
 /** Tótem: columna de 0,52 x 0,36 m (base de 0,8 x 0,6) y tablero a 1,55 m en +x. */
-export const TOTEM = { tablero: 1.55, columna: [0.4, 0.3], tableroCaja: [0.52, 0.16], alto: 5.84, desdeEsquina: 7, adentro: 1.7 };
+export const TOTEM = { tablero: 1.55, columna: [0.4, 0.3], tableroCaja: [0.52, 0.16], alto: 5.84, desdeEsquina: 5, adentro: 1.7 };
 /** Paradero: ancho de -1,85 a 1,75 (el mupi en +x), fondo de -0,65 (atrás) a 0,62 (el techo sobre la calle). */
 export const PARADERO = { x: [-1.85, 1.75], z: [-0.65, 0.62], alto: 2.85, cada: 260, sinCruce: 16, vias: ['trunk', 'primary', 'secondary'] };
 /** Valla: tablero de 8 x 3 m sobre patas de 2,4 m; el tablero va 1,2 m adentro de la fachada. */
@@ -104,7 +104,7 @@ export function totemParque(city) {
   };
   const paso = largoHacia(1) >= largoHacia(-1) ? 1 : -1;
   // Lo más cerca de la esquina que quede libre (bancas, canecas y jardineras del parque).
-  for (const desde of [TOTEM.desdeEsquina, 9, 5, 11, 13, 15, 18]) {
+  for (const desde of [TOTEM.desdeEsquina, 7, 9, 11, 13, 15, 18]) {
     const t = totemEn(city, P, k, paso, desde, cx, cz, esquina, a.name);
     const [hx, hz] = [t.collider.hx, t.collider.hz];
     const libre = !city.props.some((q) => q.collider && q.x !== undefined && !q.collider.obb && !q.collider.cajas && Math.abs(q.x - t.x) < hx + (q.collider.hx ?? 0.3) + 0.3 && Math.abs(q.z - t.z) < hz + (q.collider.hz ?? 0.3) + 0.3);

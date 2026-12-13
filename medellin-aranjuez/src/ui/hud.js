@@ -21,7 +21,7 @@ const POI_STYLE = {
   mission: { color: '#e8b64c', letter: '!' },
 };
 // Letras sencillas (sin emojis) dentro de cada punto del mapa.
-const POI_LETTER = { parque: 'P', iglesia: 'I', museo: 'M', botanico: 'J', explora: 'E', metro: 'M', hospital: 'H', cementerio: 'C', moravia: 'V', armeria: '$', taller: 'T', cancha: 'F', mirador: 'O', gimnasio: 'G' };
+const POI_LETTER = { parque: 'P', iglesia: 'I', museo: 'M', botanico: 'J', explora: 'E', metro: 'M', hospital: 'H', cementerio: 'C', moravia: 'V', armeria: '$', taller: 'T', cancha: 'F', mirador: 'O', gimnasio: 'G', gimnasioParque: 'G', canchaParque: 'C' };
 const MM_RES = 2; // el minimapa se dibuja al doble de resolución (nítido en 1440p/4K)
 
 export class Hud {

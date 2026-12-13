@@ -1,0 +1,20 @@
+{
+  "_nota": "Gimnasio al aire libre de la esquina del Parque de Aranjuez (Calle 93 con la Carrera 49A, junto al tótem). Lo leen sim/gimnasioParque.js y el modelo de Blender (assets-src/utileria/gimnasio_parque.py). Marco local: +z hacia la calle (el muro de grama), +x hacia la esquina; medidas en metros, giros en radianes.",
+  "x": 645.31,
+  "z": -380.44,
+  "rot": -0.6304,
+  "largo": 11,
+  "fondo": 4.4,
+  "muro": { "alto": 0.85, "grueso": 0.3, "escalasDesde": 0.4 },
+  "arbol": [2.32, -0.53, 0.5],
+  "entrada": 1.3,
+  "maquinas": [
+    { "tipo": "barras", "x": -3.5, "z": -1.1, "rot": 0, "w": 3.0, "d": 1.0, "h": 2.35 },
+    { "tipo": "caminador", "x": -3.3, "z": 0.95, "rot": 0, "w": 1.0, "d": 0.9, "h": 1.55 },
+    { "tipo": "hombros", "x": -1.25, "z": -1.45, "rot": 0, "w": 1.1, "d": 0.6, "h": 2.8 },
+    { "tipo": "prensa", "x": 0.35, "z": 0.85, "rot": 0, "w": 0.8, "d": 1.6, "h": 1.0 },
+    { "tipo": "abdominal", "x": 0.55, "z": -1.35, "rot": 0, "w": 1.5, "d": 0.6, "h": 0.75 },
+    { "tipo": "torre", "x": 4.6, "z": -1.2, "rot": 0, "w": 1.2, "d": 0.8, "h": 2.45 },
+    { "tipo": "eliptica", "x": 4.4, "z": 0.8, "rot": 0, "w": 0.7, "d": 1.3, "h": 1.6 }
+  ]
+}

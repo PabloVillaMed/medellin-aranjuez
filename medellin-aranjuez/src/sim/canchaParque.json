@@ -1,0 +1,17 @@
+{
+  "nota": "Cancha mallada de la esquina norte del Parque de Aranjuez (v3.14), al pie de la segunda rampa de la estación del Metroplús. Marco local: +x a lo largo hacia la estación, +z hacia la calle (el sendero de la Carrera 49A). La leen sim/canchaParque.js y assets-src/utileria/cancha_parque.py.",
+  "x": 651.53,
+  "z": -486.01,
+  "rot": -1.6289,
+  "largo": 20,
+  "ancho": 12.5,
+  "muro": { "alto": 1.2, "grueso": 0.2 },
+  "malla": { "alto": 6.2, "paso": 2.5 },
+  "puerta": { "z": [3.4, 4.9] },
+  "arcos": { "ancho": 3, "alto": 2, "fondo": 0.8 },
+  "kioscos": [
+    { "x": -2.6, "w": 1.5, "d": 0.9, "h": 2.3, "letrero": true },
+    { "x": 1.9, "w": 1.3, "d": 0.9, "h": 2.2, "letrero": false }
+  ],
+  "entrada": 1.6
+}

@@ -169,27 +169,37 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // el mapa: cada local recorta o tumba su edificio y pone su cascarón. Cambian
 // edificios, utilería, lugares y colisión (en la semilla 7, 6 edificios y 19
 // piezas de utilería menos); motos, manzanas y metro siguen iguales.
+// Gimnasios y cancha (v3.14, sim/cityLayout.js, sim/gimnasioParque.js,
+// sim/canchaParque.js): el gimnasio de local se va a la Calle 93 (Gimnasio La
+// 93), en la esquina del parque quedan el gimnasio al aire libre y la cancha
+// mallada, y la estación del parque gana su segunda rampa en la punta norte.
+// Se despeja la vegetación de la cancha y la rampa (29 piezas menos en la
+// semilla 4) y el tótem sigue en su sitio. Cambian edificios, utilería,
+// lugares y colisión; motos, manzanas y metro siguen iguales.
+// Luego el gimnasio y la cancha se asientan en un plano que sigue la loma
+// (planoSuelo: `y` y `ladera` en el prop) y sus colisiones van a la altura del
+// mundo: cambian utilería y colisión.
 const EXPECTED = {
   4: {
-    all: 'b7f0b59d76024367',
-    counts: [20400, 26132, 316],
-    buildings: '270837509d4e3615',
-    props: 'f9705791cdf41860',
+    all: '0cbc9f0ee66d8b84',
+    counts: [20400, 26103, 316],
+    buildings: '3dc3ec11b673022d',
+    props: 'b58d4a311ffbf82f',
     parkedVehicles: '20d4ee478c9b0f02',
     blocks: '0253e50735103cd2',
-    pois: '25736bb19de83afc',
-    collision: 'e90a654670cac0cb',
+    pois: '0bd982eeaa292035',
+    collision: '8bedecd562d65e14',
     metro: '8ef5eeef08119bb0',
   },
   7: {
-    all: 'ac897416ead59d40',
-    counts: [20382, 26573, 323],
-    buildings: 'f8247778011e4599',
-    props: '99ee8a70ea871f32',
+    all: '5cd40a3a9dedbac6',
+    counts: [20382, 26518, 323],
+    buildings: 'b7ac99f6f1cad524',
+    props: 'bac0cf3713f8f476',
     parkedVehicles: '8e9b7d531c47bcd5',
     blocks: '0253e50735103cd2',
-    pois: '1668b554d2262d80',
-    collision: '7c801ca455a5a061',
+    pois: 'cf40d57e02a93044',
+    collision: '43f9cec092f827df',
     metro: '8ef5eeef08119bb0',
   },
 };

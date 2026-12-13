@@ -1,7 +1,8 @@
 // Vida cotidiana del barrio: gente haciendo cosas cerca del jugador. La
 // señora que cuelga la ropa en el balcón, el vecino que fuma o habla por
 // celular recostado a la fachada, la que barre el andén, el dominó frente a
-// la tienda, el que lava la moto y el picadito en la cancha o en la calle.
+// la tienda, el que lava la moto, el picadito en la cancha o en la calle y
+// la gente en las máquinas del gimnasio al aire libre del parque.
 //
 // Los lugares salen de sim/activities.js (deterministas); aquí se ponen en
 // escena solo los más cercanos, dentro de un presupuesto de personas por
@@ -19,7 +20,7 @@ import { clamp, dampAngle, dist2D, forwardX, forwardZ, rightX, rightZ, yawFromDi
 import { makeRng } from '../sim/rng.js';
 import { randomLook } from '../render/characterRig.js';
 import { ballMesh, broomMesh, bucketMesh, buildClothesline, buildDominoTable, ragMesh, releaseProp, smallGoal, stoneGoal } from '../render/activityProps.js';
-import { chestPoint, handsMid, poseHang, poseHoldBall, poseKeeper, poseKick, poseReach, poseRub, poseSweep } from '../render/activityPoses.js';
+import { chestPoint, handsMid, poseEjercicio, poseHang, poseHoldBall, poseKeeper, poseKick, poseReach, poseRub, poseSweep } from '../render/activityPoses.js';
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -918,4 +919,80 @@ class Futbol extends Activity {
   }
 }
 
-const KINDS = { ropa: Ropa, fumar: Pared, celular: Pared, barrer: Barrer, domino: Domino, lavar: Lavar, futbol: Futbol };
+// ------------------------------------------------------------------ gimnasio del parque
+/**
+ * Gimnasio al aire libre de la esquina del parque (sim/gimnasioParque.js):
+ * uno hace dominadas en la barra, otro press de hombros, otra va en la
+ * elíptica y otro empuja en la silla de piernas, cada uno a su ritmo y con
+ * su descanso entre series.
+ */
+const RITMO = { dominadas: 2.6, hombros: 2.2, eliptica: 1.1, prensa: 2.4 };
+
+class Ejercicio extends Activity {
+  constructor(mgr, s) {
+    super(mgr, s);
+    this.quien = new Map(); // ped -> {puesto, fase, serie}
+    for (const pu of s.puestos ?? []) {
+      // No todos los puestos tienen gente siempre.
+      if (this.rng.chance(0.2)) continue;
+      const y = groundHeight(pu.x, pu.z);
+      this.queue.push(() => {
+        if (this.ended) return;
+        const p = this.spawn(pu.x, pu.z, pu.yaw, { sit: pu.sentado, elev: pu.sube ? y + pu.sube : null, female: pu.ejercicio === 'eliptica' ? this.rng.chance(0.7) : this.rng.chance(0.3), outfit: 'civil' });
+        this.quien.set(p, { pu, y, fase: this.rng.next() * 10, serie: 8 + this.rng.next() * 10 });
+      });
+    }
+  }
+
+  info() {
+    return { gente: this.peds.length, ejercicios: [...this.quien.values()].map((q) => q.pu.ejercicio) };
+  }
+
+  step(dt) {
+    for (const q of this.quien.values()) {
+      q.fase += dt;
+      // Serie y descanso: ~10-18 s moviéndose, 4-7 s quieto.
+      q.serie -= dt;
+      if (q.serie < -(4 + (q.fase % 3))) q.serie = 10 + (q.fase % 8);
+    }
+  }
+
+  dress(p, st) {
+    st.fidget = false;
+  }
+
+  // Al soltarlo (fin de la actividad) baja de la máquina: sin esto queda flotando.
+  onRelease(p) {
+    if (this.quien.has(p)) p.sim.elev = null;
+  }
+
+  pose(p, rig) {
+    const q = this.quien.get(p);
+    if (!q) return;
+    const { pu, y } = q;
+    const activo = q.serie > 0;
+    const T = RITMO[pu.ejercicio] ?? 2;
+    const k = activo ? 0.5 - 0.5 * Math.cos((2 * Math.PI * q.fase) / T) : 0;
+    const fx = forwardX(pu.yaw);
+    const fz = forwardZ(pu.yaw);
+    const rx = rightX(pu.yaw);
+    const rz = rightZ(pu.yaw);
+    const mano = (lado, adelante, alto) => new THREE.Vector3(pu.x + rx * lado + fx * adelante, y + alto, pu.z + rz * lado + fz * adelante);
+    if (pu.ejercicio === 'dominadas') {
+      // Colgado de la barra: el cuerpo sube y baja con las manos fijas.
+      const alto = pu.manos;
+      poseEjercicio(rig, mano(-0.28, 0.02, alto), mano(0.28, 0.02, alto), { lift: activo ? 0.2 + 0.38 * k : 0, w: activo ? 1 : 0.9 });
+    } else if (pu.ejercicio === 'hombros') {
+      const alto = pu.manos + 0.38 * k;
+      poseEjercicio(rig, mano(-0.45, 0.33, alto), mano(0.45, 0.33, alto), { w: activo ? 1 : 0.6 });
+    } else if (pu.ejercicio === 'eliptica') {
+      // Manijas que van y vienen, alternadas, y un poco de vaivén del cuerpo.
+      const a = activo ? Math.sin((2 * Math.PI * q.fase) / T) * 0.12 : 0;
+      poseEjercicio(rig, mano(-0.27, 0.28 + a, pu.manos), mano(0.27, 0.28 - a, pu.manos), { lift: activo ? 0.03 * Math.abs(Math.sin((2 * Math.PI * q.fase) / T)) : 0 });
+    } else if (pu.ejercicio === 'prensa') {
+      poseEjercicio(rig, mano(-0.3, 0.05, pu.manos), mano(0.3, 0.05, pu.manos), { bend: activo ? 0.08 * k : 0, w: 0.9 });
+    }
+  }
+}
+
+const KINDS = { ropa: Ropa, fumar: Pared, celular: Pared, barrer: Barrer, domino: Domino, lavar: Lavar, futbol: Futbol, ejercicio: Ejercicio };

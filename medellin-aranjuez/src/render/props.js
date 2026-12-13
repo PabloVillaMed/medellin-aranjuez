@@ -16,6 +16,7 @@ import { buildVegetation } from './vegetation.js';
 import { wireLines } from './wires.js';
 import { MATERIAL_LENTE, plantillasAlumbrado, tinteLente } from './streetLights.js';
 import { fuenteDeLuz, giroLuminaria, luminariaDe, luzLed } from '../sim/alumbrado.js';
+import { PuertasEstacion } from './puertasEstacion.js';
 
 export const PROP_MODELS = [
   'silla_plastica',
@@ -48,6 +49,12 @@ export const PROP_MODELS = [
   'totem_parque_aranjuez',
   'paradero_publicidad',
   'valla_azotea',
+  // Gimnasio al aire libre del parque (assets-src/utileria/gimnasio_parque.py).
+  'gimnasio_parque',
+  // Segunda rampa de la estación del parque (assets-src/estaciones/rampa_estacion.py).
+  'rampa_estacion',
+  // Cancha mallada de la esquina norte del parque (assets-src/utileria/cancha_parque.py).
+  'cancha_parque',
   // Manzana de la iglesia San Nicolás (assets-src/manzana/manzana_san_nicolas.py).
   'iglesia_san_nicolas',
   'colegio_agustiniano',
@@ -100,6 +107,12 @@ function mergeByMaterial(list) {
 
 const templates = new Map();
 
+/** ¿Es una hoja de puerta corrediza (`puerta_*` en el .blend)? */
+function esPuerta(o) {
+  for (let p = o; p; p = p.parent) if (/^puerta_\d/.test(p.name)) return true;
+  return false;
+}
+
 /**
  * Plantilla de un modelo: partes {geometry, material} por nivel de detalle
  * ('cerca' y opcionalmente 'lejos') y los extras del archivo (tamaño, anclajes).
@@ -114,18 +127,26 @@ export function propTemplate(key) {
   const scene = gltf.scene;
   scene.updateMatrixWorld(true);
   const levels = { cerca: [], lejos: [] };
+  // Hojas de puerta que se corren (estación del Metroplús, render/puertasEstacion.js):
+  // quedan por fuera de la malla fundida para poder moverlas.
+  const puertas = [];
   scene.traverse((o) => {
     if (!o.isMesh) return;
     let level = 'cerca';
     for (let p = o; p; p = p.parent) {
       if (p.name === 'lejos') level = 'lejos';
     }
-    levels[level].push({ geometry: toFloatGeometry(o.geometry, o.matrixWorld), material: o.material });
+    const parte = { geometry: toFloatGeometry(o.geometry, o.matrixWorld), material: o.material };
+    if (level === 'cerca' && esPuerta(o)) {
+      parte.geometry.computeBoundingBox();
+      puertas.push(parte);
+    } else levels[level].push(parte);
   });
   const tpl = {
     key,
     cerca: mergeByMaterial(levels.cerca),
     lejos: levels.lejos.length ? mergeByMaterial(levels.lejos) : null,
+    puertas,
     extras: scene.userData ?? {},
   };
   const box = new THREE.Box3();
@@ -149,6 +170,7 @@ function boxTemplate(key, w, h, d, color, { cylinder = false } = {}) {
 // ------------------------------------------------------------------ instancias por trozos
 
 const _m = new THREE.Matrix4();
+const _cizalla = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _v = new THREE.Vector3();
@@ -374,8 +396,9 @@ export class ChunkedInstances {
   }
 
   /** q: cuaternión opcional (ya incluye la rotación en Y); ref: el objeto de la ciudad (ver refs). */
-  add(x, y, z, rotY, sx = 1, sy = sx, sz = sx, color = null, q = null, ref = null) {
-    this.items.push({ x, y, z, rotY, sx, sy, sz, color: color ? color.clone() : null, q: q ? q.clone() : null, ref });
+  /** `ladera` [dy/dx, dy/dz]: el modelo sigue esa pendiente sin inclinarse (cizalla; lo vertical sigue a plomo). */
+  add(x, y, z, rotY, sx = 1, sy = sx, sz = sx, color = null, q = null, ref = null, ladera = null) {
+    this.items.push({ x, y, z, rotY, sx, sy, sz, color: color ? color.clone() : null, q: q ? q.clone() : null, ref, ladera });
   }
 
   /** lodChunks: lista donde se registran los trozos con detalle por instancia. */
@@ -447,6 +470,11 @@ export class ChunkedInstances {
       if (it.q) _q.copy(it.q);
       else _q.setFromAxisAngle(_up, it.rotY);
       _m.compose(_v.set(it.x - c.x, it.y - c.y, it.z - c.z), _q, _s.set(it.sx, it.sy, it.sz));
+      if (it.ladera) {
+        // y' = y + ax·x + az·z alrededor del punto de apoyo.
+        _v.setFromMatrixPosition(_m);
+        _m.setPosition(0, 0, 0).premultiply(_cizalla.set(1, 0, 0, 0, it.ladera[0], 1, it.ladera[1], 0, 0, 0, 1, 0, 0, 0, 0, 1)).setPosition(_v);
+      }
       _m.toArray(matrix.array, i * 16);
       if (color) (it.color ? col.copy(it.color) : col.setRGB(1, 1, 1)).toArray(color.array, i * 3);
     });
@@ -707,6 +735,9 @@ const SMALL = {
   totemParque: { model: 'totem_parque_aranjuez', fb: [0.52, 5.6, 0.36, 0xc9cdd0], far: 500, rot: 0 },
   paradero: { model: 'paradero_publicidad', fb: [3.5, 2.6, 1.3, 0x5e656b], far: 320, rot: 0 },
   valla: { model: 'valla_azotea', fb: [8, 5.4, 0.3, 0x8c9196], far: 1200, rot: 0 },
+  // Gimnasio al aire libre de la esquina del parque (sim/gimnasioParque.js): muro de grama y máquinas.
+  gimnasioParque: { model: 'gimnasio_parque', fb: [11.6, 0.9, 4.4, 0x3d7a2c], far: 420, rot: 0 },
+  canchaParque: { model: 'cancha_parque', fb: [20, 1.2, 12.5, 0x3fa9b5], far: 600, rot: 0 },
   // Manzana de la iglesia San Nicolás (sim/manzanaSanNicolas.js): se ven de lejos.
   iglesiaSanNicolas: { model: 'iglesia_san_nicolas', fb: [27, 24, 50, 0xcdc9c0], far: 2000, rot: 0 },
   colegioAgustiniano: { model: 'colegio_agustiniano', fb: [34, 13, 36, 0xb4684c], far: 2000, rot: 0 },
@@ -784,6 +815,32 @@ function zocaloEstacion(r, p) {
   r.root.add(m);
 }
 
+/**
+ * Segunda rampa de la estación (la del parque, por la punta -s; sim/cityLayout.js
+ * RAMPA_NORTE). El modelo baja de 0,92 a 0,02 en el marco de la estación; se
+ * tuerce a lo largo para que el pie llegue a `rampa2.pie` (el piso de la esquina).
+ */
+function rampaEstacion(r, p) {
+  const R2 = p.rampa2;
+  const tpl = R2 && propTemplate('rampa_estacion');
+  if (!tpl) return;
+  const largo = R2.s[1] - R2.s[0];
+  const d = R2.pie - 0.02; // lo que baja (o sube) el pie respecto al modelo
+  // y' = y + d · (s1 − x) / largo  (cero en la punta del andén, d en el pie)
+  const corte = new THREE.Matrix4().set(1, 0, 0, 0, -d / largo, 1, 0, (d * R2.s[1]) / largo, 0, 0, 1, 0, 0, 0, 0, 1);
+  const g = new THREE.Group();
+  g.name = 'estacion-rampa2';
+  g.position.set(p.x, p.y, p.z);
+  g.quaternion.setFromAxisAngle(_up, p.rot ?? 0).multiply(_q2.setFromAxisAngle(_ejeZ, p.pitch ?? 0));
+  for (const parte of tpl.cerca) {
+    const m = new THREE.Mesh(parte.geometry.clone().applyMatrix4(corte), parte.material);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  r.root.add(g);
+}
+
 /** Tipos de SMALL que guardan su instancia (para moverla después). */
 const CON_INSTANCIA = new Set(['trashbag', 'jardinera', 'hydrant']);
 
@@ -822,8 +879,12 @@ function buildSmallProps(r, byType) {
       }
       // Inclinado a lo largo (la estación del Metroplús sigue la pendiente de la calle).
       const q = p.pitch ? _q.setFromAxisAngle(_up, (p.rot ?? 0) + cfg.rot).multiply(_q2.setFromAxisAngle(_ejeZ, p.pitch)) : null;
-      set.add(p.x, y, p.z, (p.rot ?? 0) + cfg.rot, s, s, s, p.color ? col.set(p.color) : null, q, CON_INSTANCIA.has(type) ? p : null);
-      if (type === 'estacionMetroplus') zocaloEstacion(r, p);
+      set.add(p.x, y, p.z, (p.rot ?? 0) + cfg.rot, s, s, s, p.color ? col.set(p.color) : null, q, CON_INSTANCIA.has(type) ? p : null, p.ladera ?? null);
+      if (type === 'estacionMetroplus') {
+        zocaloEstacion(r, p);
+        rampaEstacion(r, { ...p, y });
+        (r.puertasEstacion ??= new PuertasEstacion()).add(r.root, { ...p, y }, tpl.puertas);
+      }
     }
     set.build(r.root, lodChunks);
   }

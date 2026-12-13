@@ -745,6 +745,8 @@ export class Game {
     this.horizon.update(running ? dt : 0, this.camera, this.env, this.renderer.getPixelRatio());
     this.cityRenderer.update(running ? dt : 0, this.env.night);
     this.cityRenderer.updateLod(this.camera.position);
+    // Puertas de las estaciones del Metroplús: se abren con el articulado parado.
+    this.cityRenderer.puertasEstacion?.update(running ? dt : 0, this.world.vehicles, this.camera.position);
     this.tumbables?.update(running ? dt : 0);
     this.bolsas?.update(running ? dt : 0, this.tumbables?._visto ?? null);
     this.nightLights.update(running ? dt : 0, this.camera.position, this.env.night, this.world.vehicles, this.player.vehicle);
@@ -2412,6 +2414,7 @@ export class Game {
           const p = g.player;
           g.env.update(step, new THREE.Vector3(p.x, p.y, p.z));
           g.cityRenderer.update(step, g.env.night);
+          g.cityRenderer.puertasEstacion?.update(step, g.world.vehicles, null);
           g.tumbables.update(step);
           g.effects.update(step);
           g.input.endFrame();

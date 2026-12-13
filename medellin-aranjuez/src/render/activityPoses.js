@@ -195,3 +195,21 @@ export function poseRub(rig, center, t, w = 1) {
   // La izquierda se apoya en la moto.
   reach(rig, 'L', center.clone().addScaledVector(right, -0.32).addScaledVector(UP, 0.08).addScaledVector(fwd, -0.03), right.clone().multiplyScalar(-0.8).addScaledVector(UP, -0.5), w * 0.8);
 }
+
+/**
+ * Ejercicio en las máquinas del gimnasio del parque: las dos manos a `l` y
+ * `r` (mundo), codos hacia afuera y abajo. `lift` sube el cuerpo (dominadas:
+ * las manos quedan en la barra y los brazos se doblan) y `bend` dobla la
+ * espalda hacia adelante.
+ */
+export function poseEjercicio(rig, l, r, { lift = 0, bend = 0, w = 1 } = {}) {
+  if (!rig.bones?.Bip01_L_Hand || w < 0.01) return;
+  if (lift) {
+    rig.model.position.y += lift;
+    rig.model.updateMatrixWorld(true);
+  }
+  const { right } = frameOf(rig);
+  if (bend) bendSpine(rig, bend, right);
+  reach(rig, 'L', l, _a.copy(right).multiplyScalar(-0.9).addScaledVector(UP, -0.6).clone(), w);
+  reach(rig, 'R', r, _a.copy(right).multiplyScalar(0.9).addScaledVector(UP, -0.6).clone(), w);
+}
