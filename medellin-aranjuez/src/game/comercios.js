@@ -97,7 +97,7 @@ const PINTAS = {
 };
 
 /** Frases por tema (game/dialogueLines.js): saludo, gracias, la del cliente que conversa y la respuesta. */
-const FRASES = {
+export const FRASES = {
   almacen: { saludo: 'vendedora' },
   barberia: { saludo: 'barbero', gracias: 'barbero_gracias', cliente: 'cliente_barberia', respuesta: 'barbero_charla' },
   ferreteria: { saludo: 'ferretero', cliente: 'cliente_ferreteria' },

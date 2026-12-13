@@ -202,8 +202,15 @@ const CATS = {
   barbero_gracias: { pri: 3, radius: 12, ref: 3, vol: 1 },
   ferretero: { pri: 2, radius: 12, ref: 3, vol: 1 },
   cliente: { pri: 2, radius: 10, ref: 3, vol: 0.9 },
+  // El gimnasio (v3.12), la carnicería y la frutería (v3.13).
+  instructor: { pri: 2, radius: 12, ref: 3, vol: 1 },
+  instructor_gracias: { pri: 3, radius: 12, ref: 3, vol: 1 },
+  carnicero: { pri: 2, radius: 12, ref: 3, vol: 1 },
+  carnicero_gracias: { pri: 3, radius: 12, ref: 3, vol: 1 },
+  frutero: { pri: 2, radius: 12, ref: 3, vol: 1 },
+  frutero_gracias: { pri: 3, radius: 12, ref: 3, vol: 1 },
 };
-const catInfo = (cat) => CATS[cat] ?? CATS[cat.split('_')[0]] ?? CATS.charla;
+export const catInfo = (cat) => CATS[cat] ?? CATS[cat.split('_')[0]] ?? CATS.charla;
 
 const MAX_VOICES = 2;
 const SCAN = 0.1; // s entre revisiones del barrio

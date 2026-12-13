@@ -22,6 +22,8 @@ import {
   temaAviso,
 } from '../../src/sim/interiors.js';
 import { groundHeight } from '../../src/sim/terrain.js';
+import { FRASES } from '../../src/game/comercios.js';
+import { catInfo } from '../../src/game/dialogue.js';
 import { createPlayerState, emptyMoveInput, stepPlayer } from '../../src/sim/playerController.js';
 
 const C = city();
@@ -112,6 +114,14 @@ function entrarHasta(r, to) {
 const enCiudad = INTERIORES_ACTIVOS ? it : it.skip;
 
 describe('comercios a los que se entra', () => {
+  it('las gracias de cada local cortan el saludo de quien atiende', () => {
+    for (const [tema, f] of Object.entries(FRASES)) {
+      const saludo = catInfo(f.saludo).pri;
+      const gracias = catInfo(f.gracias ?? 'tendero_gracias').pri;
+      expect(gracias, tema).toBeGreaterThan(saludo);
+    }
+  });
+
   it('planes de local: tema, variante y tamaño "local" (huella propia, un piso)', () => {
     expect(planComercio('arriero', 'ropa')).toEqual({ tema: 'almacen', variante: 'paisa', tam: 'local' });
     expect(planComercio('mandingas92', 'comidas')).toEqual({ tema: 'comidas', variante: 'papas', tam: 'local' });
