@@ -146,6 +146,15 @@ export class StoryDirector {
     this.say(list[0]);
   }
 
+  /** Dice estas líneas después de las que ya se están diciendo. */
+  sayAfter(ids) {
+    const list = (ids ?? []).filter((id) => STORY_LINE[id]);
+    if (!list.length) return;
+    if (!this.speaking && !this.queue.length) return this.sayQueue(list);
+    this.preload(list);
+    this.queue.push(...list);
+  }
+
   stopSpeaking() {
     const u = this.speaking;
     if (!u) return;
@@ -238,9 +247,10 @@ export class StoryDirector {
         } else {
           g.target = null;
           g.effects.removeMarker('mission');
-          // La pista se muestra una vez por paso (el texto cambia con cada peso).
+          // La pista se muestra una vez por paso (el texto cambia con cada peso),
+          // y no encima del aviso del raponazo mientras se ofrece.
           const key = `${this.story.ch}:${this.story.step}`;
-          if (e.hint && this._hinted !== key) {
+          if (e.hint && this._hinted !== key && !this.offer) {
             this._hinted = key;
             g.hud.help(e.hint, 6);
           }
@@ -252,7 +262,7 @@ export class StoryDirector {
         this.say(e.id);
         break;
       case 'lines':
-        this.sayQueue(e.ids);
+        this.sayAfter(e.ids); // (sin cortar lo que se está diciendo)
         break;
       case 'pay':
         g.player.money -= e.amount;
@@ -308,6 +318,7 @@ export class StoryDirector {
   acceptOffer() {
     if (!this.offer) return false;
     this.offer = null;
+    this.story._shown = null;
     const g = this.game;
     g._handleMissionEvents(g.missions.start('raponazo'));
     return true;
@@ -322,6 +333,7 @@ export class StoryDirector {
     if (o.t > 0 && !lejos && !g.missions.active && !g.player.dead) return;
     // Lo dejó ir: la abuela lo consuela y la vida sigue (nada queda marcado).
     this.offer = null;
+    this.story._shown = null; // vuelve a mostrar el objetivo, ahora con su pista
     if (!g.missions.active && !lejos) this.sayQueue(['rapo-deje']);
   }
 

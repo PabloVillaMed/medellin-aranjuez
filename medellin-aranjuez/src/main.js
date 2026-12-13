@@ -271,7 +271,10 @@ mapaCanvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.pointerType === 'mouse') return;
   mapaCanvas.setPointerCapture?.(e.pointerId);
   dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (dedos.size === 1) arrastre = 0;
+  if (dedos.size === 1) {
+    arrastre = 0;
+    saltarClic = false; // gesto nuevo: lo de un arrastre anterior ya no cuenta
+  }
   if (dedos.size === 2) pellizco = medio();
 });
 mapaCanvas.addEventListener('pointermove', (e) => {
@@ -283,7 +286,8 @@ mapaCanvas.addEventListener('pointermove', (e) => {
   d.y = e.clientY;
   if (dedos.size >= 2 && pellizco) {
     const m = medio();
-    if (pellizco.d > 0 && m.d > 0) game.hud.mapZoom(m.d / pellizco.d, m.x, m.y);
+    // Zoom alrededor del punto medio anterior y después se mueve con los dedos.
+    if (pellizco.d > 0 && m.d > 0) game.hud.mapZoom(m.d / pellizco.d, pellizco.x, pellizco.y);
     game.hud.mapPan(m.x - pellizco.x, m.y - pellizco.y);
     pellizco = m;
     arrastre = Infinity;

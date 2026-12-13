@@ -579,6 +579,11 @@ export class Game {
     const p = this.player;
     const sp = this.city.spawn;
     if (p.vehicle) this.exitVehicle(true);
+    // Una misión que venía de la partida anterior (por ejemplo una persecución) se suelta sin aviso.
+    if (this.missions.active) {
+      this.missions.cancel();
+      this._endMission();
+    }
     this.companions?.reset();
     p.state = createPlayerState(sp.x, sp.z, groundHeight, sp.yaw);
     p.health = 100;
