@@ -13,10 +13,15 @@
 //      avanzada y las misiones cumplidas.
 //   3. La historia nunca queda por detrás de lo que dicen las misiones cumplidas
 //      (cumplir la de Doña Gloria quiere decir que ya va en el capítulo 2).
-//   4. Una versión no escribe encima de una partida guardada por otra más nueva.
+//   4. Una versión no escribe encima de una partida guardada por otra más nueva
+//      (ni de un respaldo que dejó una más nueva).
+//   5. Si un guardado de otra partida va a pisar un respaldo más avanzado, ese
+//      respaldo pasa a `aranjuez.rescate.v1` y el menú ofrece recuperarlo: el
+//      avance nunca se borra sin que el jugador lo escoja.
 
 export const SAVE_KEY = 'aranjuez.save.v1';
 export const RESPALDO_KEY = 'aranjuez.progreso.v2';
+export const RESCATE_KEY = 'aranjuez.rescate.v1';
 
 function leerJSON(storage, key) {
   try {
@@ -58,6 +63,10 @@ export function rangoHistoria(story, chapters) {
   return [ci, step];
 }
 
+function respaldoValido(r) {
+  return r && typeof r === 'object' && r.partida && (r.missions === undefined || Array.isArray(r.missions)) ? r : null;
+}
+
 function comparaRango(a, b) {
   if (!a) return b ? -1 : 0;
   if (!b) return 1;
@@ -96,10 +105,10 @@ export function historiaPorMisiones(missions, chapters) {
 export function leerPartida(storage, chapters) {
   const save = leerJSON(storage, SAVE_KEY);
   if (!save || typeof save !== 'object') return null;
-  const resp = leerJSON(storage, RESPALDO_KEY);
+  const resp = respaldoValido(leerJSON(storage, RESPALDO_KEY));
   const out = { ...save };
   const misiones = Array.isArray(save.missions) ? save.missions : [];
-  if (resp?.partida && (!save.partida || save.partida === resp.partida)) {
+  if (resp && (!save.partida || save.partida === resp.partida)) {
     const respMis = new Set(resp.missions ?? []);
     const mismaPartida = save.partida === resp.partida;
     // Escrita por una versión vieja (sin marca): es la misma partida si ya
@@ -120,15 +129,31 @@ export function leerPartida(storage, chapters) {
   return out;
 }
 
+/** ¿El respaldo `r` lleva avance que `data` no tiene (historia más adelante o misiones que faltan)? */
+function vaMasAdelante(r, data, chapters) {
+  if (!r) return false;
+  if (comparaRango(rangoHistoria(r.story, chapters), rangoHistoria(data?.story, chapters)) > 0) return true;
+  const tiene = new Set(Array.isArray(data?.missions) ? data.missions : []);
+  return (r.missions ?? []).some((m) => !tiene.has(m));
+}
+
 /**
- * Guarda la partida y su respaldo. No escribe si la partida guardada es de una
- * versión más nueva (otra pestaña ya actualizada): devuelve false.
+ * Guarda la partida y su respaldo. No escribe si la partida o el respaldo
+ * guardados son de una versión más nueva (otra pestaña ya actualizada):
+ * devuelve false. Si el respaldo es de otra partida y va más adelante, antes
+ * de pisarlo lo pasa al rescate (pasar `chapters` para comparar la historia).
  */
-export function escribirPartida(storage, data, build) {
+export function escribirPartida(storage, data, build, chapters = []) {
   const actual = leerJSON(storage, SAVE_KEY);
-  if (esDeVersionNueva(actual, build)) return false;
+  const respActual = leerJSON(storage, RESPALDO_KEY);
+  if (esDeVersionNueva(actual, build) || esDeVersionNueva(respActual, build)) return false;
   const conMarca = { ...data, build };
   try {
+    const previo = respaldoValido(respActual);
+    if (previo && previo.partida !== data.partida && vaMasAdelante(previo, data, chapters)) {
+      const rescate = respaldoValido(leerJSON(storage, RESCATE_KEY));
+      if (!rescate || !vaMasAdelante(rescate, previo, chapters)) storage.setItem(RESCATE_KEY, JSON.stringify(previo));
+    }
     storage.setItem(SAVE_KEY, JSON.stringify(conMarca));
     storage.setItem(
       RESPALDO_KEY,
@@ -138,6 +163,45 @@ export function escribirPartida(storage, data, build) {
     // Sin almacenamiento (modo privado lleno): se sigue jugando sin guardar.
   }
   return true;
+}
+
+/**
+ * El avance guardado aparte que la partida de "Continuar" no tiene: el
+ * rescate, o un respaldo que no se pudo juntar con la partida (una versión
+ * vieja la reescribió y no se puede saber si es la misma). Lo más avanzado.
+ */
+function avanceAparte(storage, chapters) {
+  const save = leerPartida(storage, chapters);
+  let mejor = null;
+  for (const r of [respaldoValido(leerJSON(storage, RESCATE_KEY)), respaldoValido(leerJSON(storage, RESPALDO_KEY))]) {
+    if (!r || (save && save.partida === r.partida) || !vaMasAdelante(r, save, chapters)) continue;
+    if (!mejor || vaMasAdelante(r, mejor, chapters)) mejor = r;
+  }
+  return { save, r: mejor };
+}
+
+/** Avance que el menú ofrece recuperar (o null): { story, missions, playTime }. */
+export function rescatePendiente(storage, chapters) {
+  const { r } = avanceAparte(storage, chapters);
+  return r ? { story: r.story ?? null, missions: r.missions ?? [], playTime: r.playTime ?? 0 } : null;
+}
+
+/** La partida con el avance recuperado puesto encima (o null si no hay nada que recuperar). */
+export function recuperarRescate(storage, chapters) {
+  const { save: s, r } = avanceAparte(storage, chapters);
+  if (!r) return null;
+  const save = s ?? {};
+  const misiones = Array.isArray(save.missions) ? save.missions : [];
+  const out = {
+    ...save,
+    partida: r.partida,
+    story: historiaMasAvanzada(save.story, r.story, chapters),
+    missions: [...new Set([...misiones, ...(r.missions ?? [])])],
+    stats: { ...(save.stats ?? {}), playTime: Math.max(save.stats?.playTime ?? 0, r.playTime ?? 0) },
+  };
+  const minima = historiaPorMisiones(out.missions, chapters);
+  if (minima) out.story = historiaMasAvanzada(out.story, minima, chapters);
+  return out;
 }
 
 /** Marca nueva para una partida. */

@@ -68,7 +68,7 @@ import { Hud } from '../ui/hud.js';
 import { WeaponWheel } from '../ui/weaponWheel.js';
 import { buildWarmupSamples, pinPrograms, revealHidden } from '../render/warmupSamples.js';
 import { autoQuality, defaultQuality, gpuClass, probeGpuName, qualityStepDown } from '../web/platform.js';
-import { SAVE_KEY, escribirPartida, esDeVersionNueva, leerPartida, nuevaPartida } from './guardado.js';
+import { SAVE_KEY, escribirPartida, esDeVersionNueva, leerPartida, nuevaPartida, recuperarRescate, rescatePendiente } from './guardado.js';
 import { CHAPTERS } from './storyLines.js';
 import pkg from '../../package.json';
 
@@ -115,6 +115,16 @@ export function saveSettings(s) {
 
 export function loadSave() {
   return safeStorage(() => leerPartida(localStorage, CHAPTERS));
+}
+
+/** Avance guardado aparte que "Continuar" no trae (o null): ver game/guardado.js. */
+export function loadRescue() {
+  return safeStorage(() => rescatePendiente(localStorage, CHAPTERS));
+}
+
+/** La partida con ese avance recuperado encima, lista para newGame. */
+export function recoverSave() {
+  return safeStorage(() => recuperarRescate(localStorage, CHAPTERS));
 }
 
 class Player {
@@ -679,7 +689,7 @@ export class Game {
       story: this.storyDir.serialize(),
       ropa: serializeWardrobe(p.wardrobe),
     };
-    const ok = safeStorage(() => escribirPartida(localStorage, data, pkg.version), true);
+    const ok = safeStorage(() => escribirPartida(localStorage, data, pkg.version, CHAPTERS), true);
     if (!ok) this._blockSaves();
     return ok;
   }

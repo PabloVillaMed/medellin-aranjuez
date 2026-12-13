@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RESCATE_KEY,
   RESPALDO_KEY,
   SAVE_KEY,
   compararVersion,
   escribirPartida,
   historiaPorMisiones,
   leerPartida,
+  recuperarRescate,
+  rescatePendiente,
 } from '../../src/game/guardado.js';
 import { StorySystem } from '../../src/game/story.js';
 import { CHAPTERS } from '../../src/game/storyLines.js';
@@ -110,5 +113,55 @@ describe('guardado de la partida', () => {
     s.setItem(SAVE_KEY, JSON.stringify({ money: 1 }));
     s.setItem(RESPALDO_KEY, '{roto');
     expect(leerPartida(s, CHAPTERS).money).toBe(1);
+  });
+
+  it('un respaldo dañado no tumba la partida buena', () => {
+    const s = memoria();
+    escribirPartida(s, partidaCap3(), '3.14.2');
+    s.setItem(RESPALDO_KEY, JSON.stringify({ partida: 'abc', missions: {} }));
+    const save = leerPartida(s, CHAPTERS);
+    expect(save.story.chapter).toBe('cap3');
+    expect(save.missions).toHaveLength(5);
+  });
+
+  it('no escribe encima de un respaldo que dejó una versión más nueva', () => {
+    const s = memoria();
+    escribirPartida(s, partidaCap3(), '3.15.0');
+    // Una versión sin guardia reescribe solo la partida.
+    s.setItem(SAVE_KEY, JSON.stringify({ money: 1, missions: [], story: { chapter: 'cap1', step: 0 } }));
+    expect(escribirPartida(s, { ...partidaCap3(), story: { chapter: 'cap1', step: 0 } }, '3.14.2')).toBe(false);
+    expect(JSON.parse(s.getItem(RESPALDO_KEY)).story.chapter).toBe('cap3');
+  });
+
+  it('si no se sabe si es la misma partida, el avance queda para recuperarlo', () => {
+    const s = memoria();
+    escribirPartida(s, partidaCap3(), '3.14.2', CHAPTERS);
+    // Una pestaña vieja de la misma partida, abierta hace rato: poco tiempo y una misión que el respaldo no conoce.
+    s.setItem(SAVE_KEY, JSON.stringify({ money: 700, missions: ['otra'], stats: { playTime: 900 }, story: { chapter: 'cap1', step: 0 } }));
+    const cargada = leerPartida(s, CHAPTERS);
+    expect(cargada.story.chapter).toBe('cap1');
+    expect(rescatePendiente(s, CHAPTERS)).toMatchObject({ story: { chapter: 'cap3' } });
+    // Se sigue jugando esa partida (con marca nueva): el respaldo pasa al rescate en vez de borrarse.
+    escribirPartida(s, { ...cargada, partida: 'otra-partida' }, '3.14.2', CHAPTERS);
+    expect(JSON.parse(s.getItem(RESCATE_KEY)).partida).toBe('abc');
+    expect(rescatePendiente(s, CHAPTERS)).toMatchObject({ story: { chapter: 'cap3' }, playTime: 3600 });
+    const rec = recuperarRescate(s, CHAPTERS);
+    expect(rec).toMatchObject({ partida: 'abc', money: 700, story: { chapter: 'cap3' } });
+    expect(rec.missions).toEqual(expect.arrayContaining(['otra', 'raponazo', 'papeles']));
+    escribirPartida(s, rec, '3.14.2', CHAPTERS);
+    expect(rescatePendiente(s, CHAPTERS)).toBeNull();
+    expect(leerPartida(s, CHAPTERS).story.chapter).toBe('cap3');
+  });
+
+  it('una partida nueva no borra la anterior más avanzada', () => {
+    const s = memoria();
+    escribirPartida(s, partidaCap3(), '3.14.2', CHAPTERS);
+    escribirPartida(s, { partida: 'nueva', money: 500, missions: [], stats: { playTime: 10 }, story: { chapter: 'cap1', step: 0 } }, '3.14.2', CHAPTERS);
+    expect(leerPartida(s, CHAPTERS).story.chapter).toBe('cap1');
+    expect(rescatePendiente(s, CHAPTERS)?.story.chapter).toBe('cap3');
+    // Un rescate menos avanzado no pisa al que ya hay.
+    escribirPartida(s, { partida: 'otra', money: 500, missions: [], stats: { playTime: 5 }, story: { chapter: 'cap1', step: 0 } }, '3.14.2', CHAPTERS);
+    expect(JSON.parse(s.getItem(RESCATE_KEY)).partida).toBe('abc');
+    expect(rescatePendiente(memoria(), CHAPTERS)).toBeNull();
   });
 });
