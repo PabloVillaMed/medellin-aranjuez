@@ -170,6 +170,7 @@ function boxTemplate(key, w, h, d, color, { cylinder = false } = {}) {
 // ------------------------------------------------------------------ instancias por trozos
 
 const _m = new THREE.Matrix4();
+const _cizalla = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _v = new THREE.Vector3();
@@ -395,8 +396,9 @@ export class ChunkedInstances {
   }
 
   /** q: cuaternión opcional (ya incluye la rotación en Y); ref: el objeto de la ciudad (ver refs). */
-  add(x, y, z, rotY, sx = 1, sy = sx, sz = sx, color = null, q = null, ref = null) {
-    this.items.push({ x, y, z, rotY, sx, sy, sz, color: color ? color.clone() : null, q: q ? q.clone() : null, ref });
+  /** `ladera` [dy/dx, dy/dz]: el modelo sigue esa pendiente sin inclinarse (cizalla; lo vertical sigue a plomo). */
+  add(x, y, z, rotY, sx = 1, sy = sx, sz = sx, color = null, q = null, ref = null, ladera = null) {
+    this.items.push({ x, y, z, rotY, sx, sy, sz, color: color ? color.clone() : null, q: q ? q.clone() : null, ref, ladera });
   }
 
   /** lodChunks: lista donde se registran los trozos con detalle por instancia. */
@@ -468,6 +470,11 @@ export class ChunkedInstances {
       if (it.q) _q.copy(it.q);
       else _q.setFromAxisAngle(_up, it.rotY);
       _m.compose(_v.set(it.x - c.x, it.y - c.y, it.z - c.z), _q, _s.set(it.sx, it.sy, it.sz));
+      if (it.ladera) {
+        // y' = y + ax·x + az·z alrededor del punto de apoyo.
+        _v.setFromMatrixPosition(_m);
+        _m.setPosition(0, 0, 0).premultiply(_cizalla.set(1, 0, 0, 0, it.ladera[0], 1, it.ladera[1], 0, 0, 0, 1, 0, 0, 0, 0, 1)).setPosition(_v);
+      }
       _m.toArray(matrix.array, i * 16);
       if (color) (it.color ? col.copy(it.color) : col.setRGB(1, 1, 1)).toArray(color.array, i * 3);
     });
@@ -872,7 +879,7 @@ function buildSmallProps(r, byType) {
       }
       // Inclinado a lo largo (la estación del Metroplús sigue la pendiente de la calle).
       const q = p.pitch ? _q.setFromAxisAngle(_up, (p.rot ?? 0) + cfg.rot).multiply(_q2.setFromAxisAngle(_ejeZ, p.pitch)) : null;
-      set.add(p.x, y, p.z, (p.rot ?? 0) + cfg.rot, s, s, s, p.color ? col.set(p.color) : null, q, CON_INSTANCIA.has(type) ? p : null);
+      set.add(p.x, y, p.z, (p.rot ?? 0) + cfg.rot, s, s, s, p.color ? col.set(p.color) : null, q, CON_INSTANCIA.has(type) ? p : null, p.ladera ?? null);
       if (type === 'estacionMetroplus') {
         zocaloEstacion(r, p);
         rampaEstacion(r, { ...p, y });

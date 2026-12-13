@@ -9,7 +9,7 @@
 // colisión (muro con malla, que no se trepa, y los kioscos), lo que estorba
 // adentro (matas, árboles, bancas) y el partido (sim/activities.js).
 import C from './canchaParque.json';
-import { aMundo } from './gimnasioParque.js';
+import { aMundo, alturaPlano, alturasCaja, planoSuelo } from './gimnasioParque.js';
 
 export { C as CANCHA };
 
@@ -36,9 +36,39 @@ export function enCancha(x, z) {
 }
 
 /** Caja orientada del marco local (centro cx, cz; medios hu a lo largo de x, hv de z). */
-function caja(cx, cz, hu, hv, maxY) {
+function caja(cx, cz, hu, hv, maxY, piso) {
   const [x, z] = aMundo(C.x, C.z, C.rot, cx, cz);
-  return { obb: [x, z, Math.cos(C.rot), -Math.sin(C.rot), hu, hv], minY: -1, maxY };
+  return { obb: [x, z, Math.cos(C.rot), -Math.sin(C.rot), hu, hv], ...alturasCaja(piso, C.x, C.z, x, z, C.rot, hu, hv, maxY) };
+}
+
+/** Placa caminable de la cancha (terrain.js addWalkable), dentro del muro y en la puerta. */
+export function caminableCancha() {
+  const piso = pisoCancha();
+  const L = C.largo / 2;
+  const W = C.ancho / 2;
+  const g = C.muro.grueso;
+  const [p0, p1] = C.puerta.z;
+  const r = Math.hypot(L, W) + 0.1;
+  return {
+    minX: C.x - r,
+    maxX: C.x + r,
+    minZ: C.z - r,
+    maxZ: C.z + r,
+    over: false,
+    lugar: 'canchaParque',
+    height(x, z) {
+      const [lx, lz] = aLocalCancha(x, z);
+      const adentro = Math.abs(lx) < L - g && Math.abs(lz) < W - g;
+      const puerta = lx >= L - g && lx <= L && lz > p0 && lz < p1;
+      if (!adentro && !puerta) return null;
+      return alturaPlano(piso, C.x, C.z, x, z) + 0.04;
+    },
+  };
+}
+
+/** Piso de la cancha (planoSuelo con la huella del muro y los kioscos). */
+export function pisoCancha() {
+  return planoSuelo(C.x, C.z, C.rot, C.largo / 2, C.ancho / 2);
 }
 
 /** Utilería que no puede quedar adentro, debajo del muro o de los kioscos. */
@@ -54,17 +84,19 @@ export function canchaParque(city) {
   const g = C.muro.grueso / 2;
   const alto = C.malla.alto;
   const [p0, p1] = C.puerta.z;
+  // La placa sigue la loma (planoSuelo): las alturas de cada caja salen de ahí.
+  const piso = pisoCancha();
   const cajas = [
     // Los dos lados largos (parque y calle) y la punta del norte, del muro al tope de la malla.
-    caja(0, -W + g, L, g, alto),
-    caja(0, W - g, L, g, alto),
-    caja(-L + g, 0, g, W, alto),
+    caja(0, -W + g, L, g, alto, piso),
+    caja(0, W - g, L, g, alto, piso),
+    caja(-L + g, 0, g, W, alto, piso),
     // La punta de la estación, con la puerta (de p0 a p1, del lado de la calle).
-    caja(L - g, (-W + p0) / 2, g, (p0 + W) / 2, alto),
-    caja(L - g, (p1 + W) / 2, g, (W - p1) / 2, alto),
+    caja(L - g, (-W + p0) / 2, g, (p0 + W) / 2, alto, piso),
+    caja(L - g, (p1 + W) / 2, g, (W - p1) / 2, alto, piso),
   ];
   // Kioscos recostados al muro por fuera, del lado de la calle.
-  for (const k of C.kioscos) cajas.push(caja(k.x, W + k.d / 2, k.w / 2, k.d / 2, k.h));
+  for (const k of C.kioscos) cajas.push(caja(k.x, W + k.d / 2, k.w / 2, k.d / 2, k.h, piso));
   const quitar = [];
   for (const p of city.props ?? []) {
     if (!ESTORBA.has(p.type)) continue;
@@ -79,6 +111,9 @@ export function canchaParque(city) {
     x: C.x,
     z: C.z,
     rot: C.rot,
+    // Altura del centro y pendiente de la placa (render/props.js: inclina el modelo así).
+    y: piso.y,
+    ladera: [piso.ax, piso.az],
     collider: { cajas },
     quitar,
     // Campo de juego (sin el muro), a lo largo de x.

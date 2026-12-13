@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { city } from './helpers.js';
 import { pointInPoly } from '../../src/sim/geom2d.js';
-import { onRoad } from '../../src/sim/terrain.js';
+import { GRID, onRoad, terrainHeight } from '../../src/sim/terrain.js';
 import { pointInObb, obbFromAxis } from '../../src/sim/collision.js';
 import { GIMNASIO as G, aMundo, aLocal, puestosGimnasio } from '../../src/sim/gimnasioParque.js';
 
@@ -73,6 +73,16 @@ describe('gimnasio al aire libre del parque', () => {
     for (let z = -F - e; z < G.muro.escalasDesde - 0.2; z += 0.4) {
       const [wx, wz] = aMundo(G.x, G.z, G.rot, -L - e, z);
       expect(c.collision.pointBlocked(wx, wz), `escalas ${z.toFixed(1)}`).toBe(false);
+    }
+  });
+
+  it('las cajas de choque van a la altura del mundo, desde el piso del gimnasio', () => {
+    for (const b of gim.collider.cajas) {
+      const [x, z] = b.obb;
+      const piso = terrainHeight(x, z) + GRID.curb;
+      expect(b.minY).toBeLessThan(piso - 0.5);
+      expect(b.maxY).toBeGreaterThan(piso + 0.3);
+      expect(b.maxY).toBeLessThan(piso + 3);
     }
   });
 

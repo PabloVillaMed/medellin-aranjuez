@@ -2,9 +2,9 @@
 // de la estación del Metroplús (v3.14), como en Street View.
 import { describe, expect, it } from 'vitest';
 import { city } from './helpers.js';
-import { onRoad } from '../../src/sim/terrain.js';
+import { GRID, groundHeight, onRoad, terrainHeight } from '../../src/sim/terrain.js';
 import { pointInObb, obbFromAxis } from '../../src/sim/collision.js';
-import { CANCHA as C, aLocalCancha } from '../../src/sim/canchaParque.js';
+import { CANCHA as C, aLocalCancha, pisoCancha } from '../../src/sim/canchaParque.js';
 import { aMundo } from '../../src/sim/gimnasioParque.js';
 import { activitySpots } from '../../src/sim/activities.js';
 import { marcoEstacion, pisoEstacion, rampaDe, RAMPA_NORTE } from '../../src/game/metroPasajeros.js';
@@ -43,7 +43,13 @@ describe('cancha mallada del parque', () => {
     expect(enPropia(...w(0, -W + 0.1))).toBe(true);
     expect(enPropia(...w(0, W - 0.1))).toBe(true);
     expect(enPropia(...w(-L + 0.1, 0))).toBe(true);
-    for (const b of cancha.collider.cajas) expect(b.maxY).toBeGreaterThan(2);
+    // Alturas del mundo, desde la placa (planoSuelo): de bajo el piso a más de 2 m sobre él.
+    for (const b of cancha.collider.cajas) {
+      const [x, z] = b.obb;
+      const suelo = terrainHeight(x, z) + GRID.curb;
+      expect(b.minY).toBeLessThan(suelo - 0.5);
+      expect(b.maxY - suelo).toBeGreaterThan(2);
+    }
     const [p0, p1] = C.puerta.z;
     expect(enPropia(...w(L - 0.1, (p0 + p1) / 2))).toBe(false);
     for (let x = -L + 1; x < L - 1; x += 1) for (let z = -W + 1; z < W - 1; z += 1) expect(enPropia(...w(x, z))).toBe(false);
@@ -62,10 +68,33 @@ describe('cancha mallada del parque', () => {
     }
   });
 
+  it('la placa sigue la loma en un plano, sin quedar enterrada, y se camina encima', () => {
+    const pl = pisoCancha();
+    expect(cancha.y).toBeCloseTo(pl.y, 6);
+    expect(cancha.ladera).toEqual([pl.ax, pl.az]);
+    const L = C.largo / 2 - 0.4;
+    const W = C.ancho / 2 - 0.4;
+    for (let i = 0; i <= 8; i++) {
+      for (let j = 0; j <= 8; j++) {
+        const [x, z] = w(-L + (2 * L * i) / 8, -W + (2 * W * j) / 8);
+        const plano = pl.y + pl.ax * (x - C.x) + pl.az * (z - C.z);
+        const suelo = terrainHeight(x, z) + GRID.curb;
+        // Ni enterrada ni flotando más de lo que tapa el zócalo del modelo (15 cm).
+        expect(plano - suelo).toBeGreaterThan(-0.02);
+        expect(plano - suelo).toBeLessThan(0.15);
+        // Se pisa la placa, no el terreno de abajo.
+        expect(groundHeight(x, z, plano + 0.2)).toBeCloseTo(plano + 0.04, 5);
+      }
+    }
+  });
+
   it('se arma el picadito con los arcos de la cancha', () => {
     const s = activitySpots(c).find((q) => q.kind === 'futbol' && Math.hypot(q.x - C.x, q.z - C.z) < 1);
     expect(s).toBeTruthy();
     expect(s.goals).toBe('porteria');
+    // goalW es medio ancho (stepBall compara con |v|): el arco mide C.arcos.ancho.
+    expect(s.goalW).toBe(C.arcos.ancho / 2);
+    expect(s.goalH).toBe(C.arcos.alto);
   });
 });
 
@@ -80,7 +109,10 @@ describe('segunda rampa de la estación del parque', () => {
     expect(R.s).toEqual([-33, -24]);
     // El pie: a ras del andén de concreto de afuera.
     const y = pisoEstacion(M, R.s[0], -1.1);
-    expect(Math.abs(y - c.walkHeight?.(M.mundo(R.s[0], -1.1).x, M.mundo(R.s[0], -1.1).z) || 0)).toBeLessThan(5);
+    const pie = M.mundo(R.s[0], -1.1);
+    const piso = terrainHeight(pie.x, pie.z) + GRID.curb;
+    expect(Number.isFinite(y)).toBe(true);
+    expect(Math.abs(y - piso)).toBeLessThan(0.35);
     expect(y).toBeLessThan(pisoEstacion(M, -24, -1.1));
   });
 

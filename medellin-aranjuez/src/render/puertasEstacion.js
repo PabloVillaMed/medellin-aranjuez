@@ -12,7 +12,7 @@ import * as THREE from 'three';
 /** Tiempos y márgenes (s, m). */
 export const PUERTAS = {
   abre: 1.1, // lo que tarda en abrir o cerrar del todo
-  cierra: 0.4, // cierra cuando al bus le queda esto de parada (s)
+  cierra: 1.3, // cierra cuando al bus le queda esto de parada (s): más que `abre`, para que alcance a cerrar
   adentro: 0.05, // la hoja va un poco hacia el andén, detrás de los paneles
   largo: 30, // a lo largo del andén donde cuenta el bus (desde el centro)
   lado: [1.5, 7], // de qué tan lejos a qué tan lejos del eje, del lado de las puertas
@@ -71,6 +71,8 @@ export class PuertasEstacion {
     if (!puertas?.length) return;
     const g = new THREE.Group();
     g.name = 'estacion-puertas';
+    // Se mueven: que freezeStatic (Game.js) no les congele la matriz.
+    g.userData.dinamico = true;
     g.position.set(p.x, p.y, p.z);
     g.quaternion.setFromAxisAngle(_up, p.rot ?? 0).multiply(_q.setFromAxisAngle(_z, p.pitch ?? 0));
     const cajas = puertas.map((q) => {
@@ -96,7 +98,7 @@ export class PuertasEstacion {
       const quiere = busEnPuertas(e.p, vehicles) ? 1 : 0;
       const paso = dt / PUERTAS.abre;
       const antes = e.abre;
-      e.abre = quiere > e.abre ? Math.min(1, e.abre + paso) : Math.max(0, e.abre - paso);
+      e.abre = quiere ? Math.min(1, e.abre + paso) : Math.max(0, e.abre - paso);
       if (e.abre === antes) continue;
       const k = suave(e.abre);
       for (const h of e.hojas) h.m.position.x = h.dir * h.ancho * 0.97 * k;

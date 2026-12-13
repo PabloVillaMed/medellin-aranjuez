@@ -8,6 +8,7 @@ import { clamp, dampAngle, yawFromDir } from './math.js';
 import { makeRng } from './rng.js';
 import { facadeLayout } from './facades.js';
 import { puestosGimnasio } from './gimnasioParque.js';
+import { CANCHA } from './canchaParque.js';
 
 /** Tipos de actividad y cuántas personas ocupa cada una (presupuesto). */
 export const ACTIVITY_COST = { ropa: 1, fumar: 1, celular: 1, barrer: 1, domino: 4, lavar: 1, futbol: 8, ejercicio: 4 };
@@ -142,7 +143,7 @@ export function activitySpots(city, { isFree = () => true, layoutOf = facadeLayo
   if (gim) out.push({ kind: 'ejercicio', x: gim.x, z: gim.z, yaw: gim.rot, puestos: puestosGimnasio() });
   // Cancha mallada del parque (v3.14): el picadito, con los arcos de la cancha.
   const cancha = (city.props ?? []).find((p) => p.type === 'canchaParque');
-  if (cancha) out.push({ kind: 'futbol', ...fieldMatch(cancha.frame, 'porteria'), goalW: 3, goalH: 2 });
+  if (cancha) out.push({ kind: 'futbol', ...fieldMatch(cancha.frame, 'porteria'), goalW: CANCHA.arcos.ancho / 2, goalH: CANCHA.arcos.alto });
   return out;
 }
 

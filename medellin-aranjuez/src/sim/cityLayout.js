@@ -10,8 +10,8 @@ import CATASTRO from '../data/catastro.json';
 import ZONAS_CATASTRO from '../data/levantamiento/zonas.json';
 import { PREDIOS, ZONAS as LEVANTAMIENTO_ZONAS, atributosPredio } from './levantamiento.js';
 import { colocarPublicidad } from './publicidad.js';
-import { enGimnasio, gimnasioParque } from './gimnasioParque.js';
-import { canchaParque, enCancha } from './canchaParque.js';
+import { caminableGimnasio, enGimnasio, gimnasioParque } from './gimnasioParque.js';
+import { caminableCancha, canchaParque, enCancha } from './canchaParque.js';
 import { placeManzanaSanNicolas } from './manzanaSanNicolas.js';
 import { FRANJAS, MAPA, GRID, NIVEL_COMPLETO, addWalkable, bordesNivel, calzadaNueva, clearWalkables, insideMap, nivelMapa, onRoad as onRoadCheck, roadAt, terrainHeight, viaductoCaminable } from './terrain.js';
 import { esDelViaducto } from './viaducto.js';
@@ -225,6 +225,8 @@ function generar(seed) {
     if (fuera.size) city.props = city.props.filter((p) => !fuera.has(p));
     city.props.push(gim);
     addPropCollider(city, gim);
+    // El piso va sobre un plano que sigue la loma: se camina encima, no en el terreno de abajo.
+    addWalkable(caminableGimnasio());
     city.pois.push({ radius: 4, id: 'gimnasioParque', name: 'Gimnasio al aire libre', desc: 'Máquinas para hacer ejercicio gratis detrás del muro de grama, en la esquina del parque junto al tótem.', type: 'landmark', x: gim.x, z: gim.z });
   }
   // La cancha mallada de la esquina norte, al pie de la segunda rampa de la
@@ -236,6 +238,7 @@ function generar(seed) {
     if (fuera.size) city.props = city.props.filter((p) => !fuera.has(p));
     city.props.push(cancha);
     addPropCollider(city, cancha);
+    addWalkable(caminableCancha());
     city.pois.push({ radius: 7, id: 'canchaParque', name: 'Cancha mallada del parque', desc: 'Placa de microfútbol con muro turquesa y malla alta, al pie de la rampa de la estación del Metroplús.', type: 'landmark', x: cancha.x, z: cancha.z });
   }
   // Troncos dibujados, solo para el jugador y la cámara (CAM-01: sim/arboles.js).

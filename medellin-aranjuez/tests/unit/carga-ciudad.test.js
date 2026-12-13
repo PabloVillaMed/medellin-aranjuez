@@ -176,27 +176,30 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // Se despeja la vegetación de la cancha y la rampa (29 piezas menos en la
 // semilla 4) y el tótem sigue en su sitio. Cambian edificios, utilería,
 // lugares y colisión; motos, manzanas y metro siguen iguales.
+// Luego el gimnasio y la cancha se asientan en un plano que sigue la loma
+// (planoSuelo: `y` y `ladera` en el prop) y sus colisiones van a la altura del
+// mundo: cambian utilería y colisión.
 const EXPECTED = {
   4: {
-    all: '108080218e2b5f73',
+    all: '0cbc9f0ee66d8b84',
     counts: [20400, 26103, 316],
     buildings: '3dc3ec11b673022d',
-    props: 'df8421006a9100c7',
+    props: 'b58d4a311ffbf82f',
     parkedVehicles: '20d4ee478c9b0f02',
     blocks: '0253e50735103cd2',
     pois: '0bd982eeaa292035',
-    collision: 'e575456d1ab1c63f',
+    collision: '8bedecd562d65e14',
     metro: '8ef5eeef08119bb0',
   },
   7: {
-    all: 'b65b920d1f142f9e',
+    all: '5cd40a3a9dedbac6',
     counts: [20382, 26518, 323],
     buildings: 'b7ac99f6f1cad524',
-    props: 'df348b46a7627a13',
+    props: 'bac0cf3713f8f476',
     parkedVehicles: '8e9b7d531c47bcd5',
     blocks: '0253e50735103cd2',
     pois: 'cf40d57e02a93044',
-    collision: '2cb2517c0d1ae8a0',
+    collision: '43f9cec092f827df',
     metro: '8ef5eeef08119bb0',
   },
 };

@@ -961,6 +961,11 @@ class Ejercicio extends Activity {
     st.fidget = false;
   }
 
+  // Al soltarlo (fin de la actividad) baja de la máquina: sin esto queda flotando.
+  onRelease(p) {
+    if (this.quien.has(p)) p.sim.elev = null;
+  }
+
   pose(p, rig) {
     const q = this.quien.get(p);
     if (!q) return;
@@ -983,8 +988,7 @@ class Ejercicio extends Activity {
     } else if (pu.ejercicio === 'eliptica') {
       // Manijas que van y vienen, alternadas, y un poco de vaivén del cuerpo.
       const a = activo ? Math.sin((2 * Math.PI * q.fase) / T) * 0.12 : 0;
-      const sube = pu.sube ?? 0;
-      poseEjercicio(rig, mano(-0.27, 0.28 + a, pu.manos - sube), mano(0.27, 0.28 - a, pu.manos - sube), { lift: activo ? 0.03 * Math.abs(Math.sin((2 * Math.PI * q.fase) / T)) : 0 });
+      poseEjercicio(rig, mano(-0.27, 0.28 + a, pu.manos), mano(0.27, 0.28 - a, pu.manos), { lift: activo ? 0.03 * Math.abs(Math.sin((2 * Math.PI * q.fase) / T)) : 0 });
     } else if (pu.ejercicio === 'prensa') {
       poseEjercicio(rig, mano(-0.3, 0.05, pu.manos), mano(0.3, 0.05, pu.manos), { bend: activo ? 0.08 * k : 0, w: 0.9 });
     }

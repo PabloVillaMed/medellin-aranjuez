@@ -58,6 +58,14 @@ describe('puertas de la estación del Metroplús', () => {
     expect(pe.info()[0].abre).toBeLessThan(0.7);
     for (let i = 0; i < 30; i++) pe.update(0.1, [v]);
     expect(pe.info()[0].abre).toBe(1);
+    // Abiertas del todo se quedan quietas (no titilan entre abrir y cerrar).
+    for (let i = 0; i < 5; i++) {
+      pe.update(0.05, [v]);
+      expect(pe.info()[0].abre).toBe(1);
+    }
+    // Se mueven: freezeStatic no las congela, y alcanzan a cerrar antes de que arranque.
+    expect(root.children[0].userData.dinamico).toBe(true);
+    expect(PUERTAS.cierra).toBeGreaterThan(PUERTAS.abre);
     expect(hojas[0].position.x).toBeLessThan(-2);
     expect(hojas[1].position.x).toBeGreaterThan(2);
     // Se le acaba la parada: cierran antes de que arranque.

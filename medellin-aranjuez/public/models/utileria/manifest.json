@@ -855,10 +855,10 @@
     ],
     "license": "Igual que el juego",
     "triangles": {
-      "cerca": 4240,
-      "lejos": 128
+      "cerca": 4580,
+      "lejos": 132
     },
-    "bytes": 61052,
+    "bytes": 63936,
     "extras": {
       "size": [
         20,

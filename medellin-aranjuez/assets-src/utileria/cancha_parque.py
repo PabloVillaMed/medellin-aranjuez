@@ -53,6 +53,8 @@ G = C['muro']['grueso']
 ALTO = C['malla']['alto']
 PASO = C['malla']['paso']
 P0, P1 = C['puerta']['z']
+ZOCALO = 0.15  # el muro y la placa bajan esto: el juego la asienta en un plano y la loma no es pareja
+PUERTA_ALTO = 2.3  # dintel de la puerta: por debajo no pasa tubo ni malla
 
 
 def yb(z):
@@ -70,7 +72,7 @@ def muros(p):
         ((L - G / 2, (P1 + W) / 2), (G, W - P1)),
     ]
     for (x, z), (a, b) in tramos:
-        p.caja((x, yb(z), MURO / 2), (a, b, MURO), TURQUESA)
+        p.caja((x, yb(z), (MURO - ZOCALO) / 2), (a, b, MURO + ZOCALO), TURQUESA)
         p.caja((x, yb(z), MURO + 0.03), (a + 0.04, b + 0.04, 0.06), REMATE)
     # Por dentro, la pared amarilla (pintura sobre el bloque, un poco más alta).
     for (x, z), (a, b) in tramos:
@@ -81,7 +83,7 @@ def muros(p):
             p.caja((x, yb(z - math.copysign(G / 2 + 0.005, z)), MURO / 2), (a, 0.01, MURO - 0.02), AMARILLO)
     # Franja oscura abajo por fuera (salpicado de la calle).
     for z in (-W, W):
-        p.caja((0, yb(z + math.copysign(0.005, z)), 0.15), (2 * L, 0.01, 0.3), TURQUESA_OSC)
+        p.caja((0, yb(z + math.copysign(0.005, z)), (0.3 - ZOCALO) / 2), (2 * L, 0.01, 0.3 + ZOCALO), TURQUESA_OSC)
 
 
 def estructura(p):
@@ -90,7 +92,10 @@ def estructura(p):
     xs = [-L + i * (2 * L) / round(2 * L / PASO) for i in range(round(2 * L / PASO) + 1)]
     zs = [-W + i * (2 * W) / round(2 * W / PASO) for i in range(round(2 * W / PASO) + 1)]
     medio = MURO + (ALTO - MURO) * 0.5
-    perim = [(x, -W + 0.1) for x in xs] + [(x, W - 0.1) for x in xs] + [(-L + 0.1, z) for z in zs[1:-1]] + [(L - 0.1, z) for z in zs[1:-1]]
+    # La punta de la estación: los parales de la puerta en P0 y P1, y ninguno en el vano.
+    zp = [-W + 0.1] + [z for z in zs[1:-1] if not (P0 - 0.3 < z < P1 + 0.3)] + [P0, P1] + [W - 0.1]
+    zp.sort()
+    perim = [(x, -W + 0.1) for x in xs] + [(x, W - 0.1) for x in xs] + [(-L + 0.1, z) for z in zs[1:-1]] + [(L - 0.1, z) for z in zp[1:-1]]
     for x, z in perim:
         p.tubo((x, yb(z), 0.0), (x, yb(z), ALTO), r, BLANCO, seg=8)
 
@@ -115,7 +120,17 @@ def estructura(p):
     lado((-L + 0.1, -W + 0.1), (L - 0.1, -W + 0.1), nl)
     lado((-L + 0.1, W - 0.1), (L - 0.1, W - 0.1), nl)
     lado((-L + 0.1, -W + 0.1), (-L + 0.1, W - 0.1), nw)
-    lado((L - 0.1, -W + 0.1), (L - 0.1, W - 0.1), nw)
+    # Punta de la estación, tramo por tramo; en la puerta solo lo de arriba del dintel.
+    for za, zb in zip(zp, zp[1:]):
+        if za == P0 and zb == P1:
+            a, b = (L - 0.1, P0), (L - 0.1, P1)
+            for h in (PUERTA_ALTO, medio, ALTO - 0.03):
+                p.tubo((a[0], yb(a[1]), h), (b[0], yb(b[1]), h), 0.035, BLANCO, seg=6)
+            p.tubo((a[0], yb(a[1]), medio), (b[0], yb(b[1]), ALTO - 0.03), 0.025, BLANCO, seg=6)
+            p.tubo((b[0], yb(b[1]), medio), (a[0], yb(a[1]), ALTO - 0.03), 0.025, BLANCO, seg=6)
+            p.tubo((a[0], yb(a[1]), PUERTA_ALTO), (b[0], yb(b[1]), medio), 0.025, BLANCO, seg=6)
+        else:
+            lado((L - 0.1, za), (L - 0.1, zb), 1)
     # Vigas de lado a lado por encima (sin malla arriba).
     for x in xs[1:-1:2]:
         p.tubo((x, yb(-W + 0.1), ALTO - 0.03), (x, yb(W - 0.1), ALTO - 0.03), 0.04, BLANCO, seg=6)
@@ -123,7 +138,7 @@ def estructura(p):
 
 def placa(p):
     """Piso de la cancha con las líneas de microfútbol y los dos arcos."""
-    p.caja((0, 0, 0.02), (2 * L - 2 * G, 2 * W - 2 * G, 0.04), PLACA)
+    p.caja((0, 0, (0.04 - ZOCALO) / 2), (2 * L - 2 * G, 2 * W - 2 * G, 0.04 + ZOCALO), PLACA)
     li, lw, h = 0.07, 0.003, 0.041
     fl, fw = L - 0.6, W - 0.6  # líneas del borde
     for z in (-fw, fw):
@@ -175,9 +190,11 @@ def kioscos(p):
 def malla_paneles(nombre, mat, padre):
     """La malla de alambre: un velo semitransparente en los cuatro lados, del muro al tope."""
     bm = bmesh.new()
-    for (xa, za), (xb, zb) in (((-L + 0.1, -W + 0.1), (L - 0.1, -W + 0.1)), ((-L + 0.1, W - 0.1), (L - 0.1, W - 0.1)),
-                               ((-L + 0.1, -W + 0.1), (-L + 0.1, W - 0.1)), ((L - 0.1, -W + 0.1), (L - 0.1, W - 0.1))):
-        v = [bm.verts.new(c) for c in ((xa, yb(za), MURO), (xb, yb(zb), MURO), (xb, yb(zb), ALTO), (xa, yb(za), ALTO))]
+    # La punta de la estación va en tres: a los lados de la puerta y, sobre ella, del dintel arriba.
+    for (xa, za), (xb, zb), y0 in (((-L + 0.1, -W + 0.1), (L - 0.1, -W + 0.1), MURO), ((-L + 0.1, W - 0.1), (L - 0.1, W - 0.1), MURO),
+                                   ((-L + 0.1, -W + 0.1), (-L + 0.1, W - 0.1), MURO), ((L - 0.1, -W + 0.1), (L - 0.1, P0), MURO),
+                                   ((L - 0.1, P0), (L - 0.1, P1), PUERTA_ALTO), ((L - 0.1, P1), (L - 0.1, W - 0.1), MURO)):
+        v = [bm.verts.new(c) for c in ((xa, yb(za), y0), (xb, yb(zb), y0), (xb, yb(zb), ALTO), (xa, yb(za), ALTO))]
         bm.faces.new(v)
     me = bpy.data.meshes.new(nombre)
     bm.to_mesh(me)
