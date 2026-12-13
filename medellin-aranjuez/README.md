@@ -73,7 +73,7 @@ Una vez activado GitHub Pages en el repositorio, el juego queda publicado en **h
 
 **Versiones nuevas.** Cuando se publica una versión, el juego la baja en segundo plano y en el menú aparece **Hay una versión nueva · Actualizar**; nunca se recarga en medio de una partida (jugando solo avisa). La partida guardada no se pierde.
 
-**Partida guardada.** Se guarda en el navegador, por sitio: no pasa de un navegador a otro ni a la app de Windows, y si se borran los datos del sitio se borra la partida.
+**Partida guardada.** Se guarda en el navegador, por sitio: no pasa de un navegador a otro ni a la app de Windows, y si se borran los datos del sitio se borra la partida. Si una versión vieja del juego, abierta en otra pestaña o de antes, reescribe la partida, al volver a la nueva se recupera el avance de la historia y las misiones cumplidas; y una pestaña con una versión vieja deja de guardar cuando otra más nueva ya guardó, y pide recargar.
 
 **Teclado en el navegador.** En pantalla completa (F11 o Configuración) el juego captura el teclado en Chrome y Edge, así que atajos como Ctrl+W no cierran la pestaña sin querer; para salir de la pantalla completa hay que **mantener Esc**. Si se intenta cerrar la pestaña en plena partida, el navegador pregunta antes, y al cambiar de pestaña el juego se pausa solo. Detalles técnicos en [docs/WEB.md](docs/WEB.md).
 

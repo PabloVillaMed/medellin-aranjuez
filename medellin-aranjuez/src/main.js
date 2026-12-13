@@ -184,7 +184,7 @@ document.body.addEventListener('click', (e) => {
       game.openMap();
       break;
     case 'save':
-      game.save();
+      if (game.save() === false) break;
       game.hud.toast('Partida guardada');
       btn.textContent = 'Guardado';
       setTimeout(() => (btn.textContent = 'Guardar partida'), 1200);
