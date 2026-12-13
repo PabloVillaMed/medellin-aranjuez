@@ -11,6 +11,7 @@ import { textTexture } from './textures.js';
 import { registerAssets } from './assetManifest.js';
 import { assets } from './assets.js';
 import { vehicleSpec } from '../sim/vehiclePhysics.js';
+import { MANUBRIO, anguloManubrio } from '../sim/manubrio.js';
 import { VEHICLE_VARIANTS, BOX_COLORS } from '../sim/vehicleVariants.js';
 import { EMPRESAS } from '../sim/rutasBus.js';
 import { deckAt, groundHeight, terrainHeight } from '../sim/terrain.js';
@@ -463,6 +464,137 @@ function motoRidePoints(body, seat, box, cfg = {}) {
 }
 
 /**
+ * Manubrio de la moto (v3.16.0): separa de la carrocería las piezas que giran
+ * con la dirección (manubrio, puños, manetas, espejos, comandos y, donde van
+ * pegadas, las direccionales) para que vehicleMesh las gire con el mando.
+ * Cada GLB trae todo el cuerpo junto, así que se escoge por piezas conectadas
+ * (triángulos que comparten vértices): entra la pieza ancha (más de
+ * MANUBRIO_PIEZA.anchoMin a un lado del eje), que queda toda por encima del
+ * sillín, delante de él y cerca del eje de dirección (ni el tanque, que va
+ * detrás, ni el carenaje o el faro fijo al chasís, que van delante).
+ * El eje sale de la rueda de adelante, inclinado MANUBRIO.rake hacia atrás, y
+ * pasa por el centro de lo escogido. Devuelve null si no encuentra nada.
+ */
+/** 1/s: qué tan rápido el manubrio dibujado sigue al mando (quita los saltos de un cuadro a otro). */
+const MANUBRIO_SUAVE = 16;
+
+export const MANUBRIO_PIEZA = { anchoMin: 0.18, sobreSillin: 0.04, delanteSillin: 0.2, atras: 0.22, adelante: 0.14 };
+
+/** Geometría nueva con solo los triángulos `tri` (índices de vértice) de `g` y los vértices que usan. */
+function subGeometry(g, tri) {
+  const map = new Map();
+  const index = new Uint32Array(tri.length);
+  for (let i = 0; i < tri.length; i++) {
+    let j = map.get(tri[i]);
+    if (j === undefined) map.set(tri[i], (j = map.size));
+    index[i] = j;
+  }
+  const out = new THREE.BufferGeometry();
+  // (Los GLB vienen cuantizados e intercalados: se pasan a Float32 ya sin normalizar.)
+  const get = ['getX', 'getY', 'getZ', 'getW'];
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const n = a.itemSize;
+    const arr = new Float32Array(map.size * n);
+    for (const [from, to] of map) for (let k = 0; k < n; k++) arr[to * n + k] = a[get[k]](from);
+    out.setAttribute(name, new THREE.BufferAttribute(arr, n));
+  }
+  out.setIndex(new THREE.BufferAttribute(index, 1));
+  return out;
+}
+
+function splitManubrio(body, tpl, axle) {
+  const P = MANUBRIO_PIEZA;
+  const u = new THREE.Vector3(0, Math.cos(MANUBRIO.rake), Math.sin(MANUBRIO.rake));
+  const back = new THREE.Vector3(0, -Math.sin(MANUBRIO.rake), Math.cos(MANUBRIO.rake));
+  const { seatY, seatZ } = tpl.ride;
+  const p = new THREE.Vector3();
+  const d = new THREE.Vector3();
+  const found = [];
+  const box = new THREE.Box3();
+  body.updateMatrixWorld(true);
+  body.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = o.geometry;
+    const pos = g.attributes.position;
+    const idx = g.index ? g.index.array : null;
+    const nTri = (idx ? idx.length : pos.count) / 3;
+    // Vértices soldados por posición (los GLB parten las aristas por normales y UV).
+    const keyOf = new Map();
+    const vid = new Int32Array(pos.count);
+    const pts = [];
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      const k = `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)}`;
+      let j = keyOf.get(k);
+      if (j === undefined) {
+        j = pts.length;
+        keyOf.set(k, j);
+        pts.push(p.clone());
+      }
+      vid[i] = j;
+    }
+    const par = Int32Array.from(pts.keys());
+    const root = (a) => {
+      while (par[a] !== a) a = par[a] = par[par[a]];
+      return a;
+    };
+    const at = (t, j) => (idx ? idx[t * 3 + j] : t * 3 + j);
+    for (let t = 0; t < nTri; t++) {
+      const a = root(vid[at(t, 0)]);
+      par[root(vid[at(t, 1)])] = a;
+      par[root(vid[at(t, 2)])] = a;
+    }
+    // Por pieza: lo más ancho y si todo cabe en la zona del manubrio.
+    const ancho = new Map();
+    const dentro = new Map();
+    for (let i = 0; i < pts.length; i++) {
+      const r = root(i);
+      const q = pts[i];
+      d.copy(q).sub(axle);
+      const b = d.dot(back);
+      const ok = q.y >= seatY + P.sobreSillin && q.z <= seatZ - P.delanteSillin && b <= P.atras && b >= -P.adelante;
+      ancho.set(r, Math.max(ancho.get(r) ?? 0, Math.abs(q.x)));
+      dentro.set(r, (dentro.get(r) ?? true) && ok);
+    }
+    const sel = [];
+    const rest = [];
+    for (let t = 0; t < nTri; t++) {
+      const r = root(vid[at(t, 0)]);
+      const list = dentro.get(r) && ancho.get(r) >= P.anchoMin ? sel : rest;
+      list.push(at(t, 0), at(t, 1), at(t, 2));
+    }
+    if (!sel.length) return;
+    for (let i = 0; i < sel.length; i++) box.expandByPoint(pts[vid[sel[i]]]);
+    found.push({ o, sel, rest });
+  });
+  if (!found.length) return null;
+  // Eje: misma inclinación, por el centro de lo escogido (la abrazadera).
+  const pivot = box.getCenter(new THREE.Vector3());
+  pivot.x = 0;
+  const group = new THREE.Group();
+  group.name = 'manubrio';
+  group.position.copy(pivot);
+  for (const { o, sel, rest } of found) {
+    // Copias de la geometría: la del GLB la comparten otras plantillas.
+    const bar = subGeometry(o.geometry, sel);
+    bar.applyMatrix4(o.matrixWorld);
+    bar.translate(-pivot.x, -pivot.y, -pivot.z);
+    bar.computeBoundingBox();
+    bar.computeBoundingSphere();
+    const m = new THREE.Mesh(bar, o.material);
+    m.name = `manubrio_${o.material.name}`;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+    const keep = subGeometry(o.geometry, rest);
+    keep.computeBoundingBox();
+    keep.computeBoundingSphere();
+    o.geometry = keep;
+  }
+  return { group, pivot, axis: u };
+}
+
+/**
  * Dónde van los paneles y las luces de la moto de la Policía, medido una vez
  * en el modelo ya escalado: lo que queda detrás del puesto, más ancho que las
  * estriberas y por debajo del sillín son las maletas; lo que queda detrás y por
@@ -694,6 +826,8 @@ function modelTemplate(type, variant = null) {
   else tpl.seat = { ...(cfg.seatAbs ?? { x: 0, y: 0.34, z: 0.12 }) };
   if (type === 'moto') tpl.ride = motoRidePoints(body, tpl.seat, box, cfg);
   if (cfg.police && tpl.ride) tpl.police = policeMotoLayout(body, tpl);
+  // (Después de medir puños, paso de la pierna y maletas: ellos leen el cuerpo entero.)
+  if (tpl.ride) tpl.manubrio = splitManubrio(body, tpl, wheels.find((w) => w.front)?.pos ?? new THREE.Vector3(0, 0.3, -L / 2 + 0.3));
   templates.set(key, tpl);
   registerShared(root);
   registerShared(tpl);
@@ -796,6 +930,7 @@ export class VehicleView {
     this.group.add(this.chassis);
     this.wheels = [];
     this.frontPivots = [];
+    this.barAngle = 0; // rad del manubrio que se ve (moto)
     this.lights = { head: null, tail: null, bar: [] };
     this.color = opts.color ?? PAINTS[Math.floor(Math.random() * PAINTS.length)];
     this.lights.sign = null;
@@ -947,22 +1082,32 @@ export class VehicleView {
     const body = tpl.body.clone(true);
     let hasHead = false;
     let hasTail = false;
-    body.traverse((o) => {
-      if (!o.isMesh) return;
-      const key = o.material.name;
-      if (key === 'pintura') o.material = this.paint ??= paintFor(color, o.material);
-      else if (key === 'faro') {
-        lampMaps(head, o.material);
-        o.material = head;
-        hasHead = true;
-      } else if (key === 'stop') {
-        lampMaps(tail, o.material);
-        o.material = tail;
-        hasTail = true;
-      }
-    });
+    const paintParts = (root) =>
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        const key = o.material.name;
+        if (key === 'pintura') o.material = this.paint ??= paintFor(color, o.material);
+        else if (key === 'faro') {
+          lampMaps(head, o.material);
+          o.material = head;
+          hasHead = true;
+        } else if (key === 'stop') {
+          lampMaps(tail, o.material);
+          o.material = tail;
+          hasTail = true;
+        }
+      });
+    paintParts(body);
     this.paint ??= paint(color);
     this.chassis.add(body);
+    // Manubrio de la moto: gira sobre el eje de dirección (sync, anguloManubrio).
+    if (tpl.manubrio) {
+      this.manubrio = tpl.manubrio.group.clone(true);
+      paintParts(this.manubrio);
+      this.chassis.add(this.manubrio);
+      this.manubrioEje = tpl.manubrio.axis;
+      this.manubrioPivote = tpl.manubrio.pivot;
+    }
     // (Para la puerta que abre: render/carDoors.js.)
     this.tpl = tpl;
     this.bodyMesh = body;
@@ -1255,6 +1400,12 @@ export class VehicleView {
       const t = vivo ? (rideA.apoyo ?? 0) : 0;
       this.apoyoTilt += (t - this.apoyoTilt) * (1 - Math.exp(-4 * dt));
     }
+    // Moto: el manubrio (y la rueda de adelante) se ve girar con el mando.
+    if (this.type === 'moto') {
+      const a = anguloManubrio(v);
+      this.barAngle += (a - this.barAngle) * (dt > 0 ? 1 - Math.exp(-MANUBRIO_SUAVE * dt) : 1);
+      if (this.manubrio) this._turnBars(this.barAngle);
+    }
     this._fitGround(v, dt);
     if (this.doorAnim) this._stepDoor(dt);
     for (const w of this.wheels) w.rotation.x = -v.wheelSpin;
@@ -1388,7 +1539,28 @@ export class VehicleView {
       p.position.y += res > 0.25 ? 0.25 : res < -0.25 ? -0.25 : res;
       p.quaternion.copy(F.qb);
     }
-    for (const p of this.frontPivots) p.quaternion.multiply(F.qs.setFromAxisAngle(F.up, -v.steer));
+    const giro = this.type === 'moto' ? this.barAngle : v.steer;
+    for (const p of this.frontPivots) p.quaternion.multiply(F.qs.setFromAxisAngle(F.up, -giro));
+  }
+
+  /**
+   * Gira el manubrio `ang` rad (+ = a la derecha) sobre el eje de dirección y
+   * lleva con él los puños donde el piloto pone las manos (ride.grips).
+   */
+  _turnBars(ang) {
+    const q = this.manubrio.quaternion.setFromAxisAngle(this.manubrioEje, -ang);
+    const ride = this.group.userData.ride;
+    if (!ride || !this.tpl?.ride) return;
+    const base = this.tpl.ride.grips;
+    if (ride.grips === base) ride.grips = base.map((g) => ({ ...g }));
+    const c = this.manubrioPivote;
+    for (let i = 0; i < base.length; i++) {
+      const g = base[i];
+      _v.set(g.x - c.x, g.y - c.y, g.z - c.z).applyQuaternion(q).add(c);
+      ride.grips[i].x = _v.x;
+      ride.grips[i].y = _v.y;
+      ride.grips[i].z = _v.z;
+    }
   }
 
   burn() {

@@ -30,9 +30,9 @@ function hold(m, env, V, steer, n) {
 }
 
 describe('moto: inclinación', () => {
-  it('tope visual ~25° (v3.5: 34°, v3.6: 17°) con la tecla a fondo a 12, 22 y 35 m/s', () => {
-    expect(MOTO.leanMax).toBeLessThanOrEqual(26 * DEG);
-    expect(MOTO.leanMax).toBeGreaterThanOrEqual(22 * DEG);
+  it('tope visual ~28° (v3.5: 34°, v3.6: 17°, v3.7 a v3.15: 25°) con la tecla a fondo a 12, 22 y 35 m/s', () => {
+    expect(MOTO.leanMax).toBeLessThanOrEqual(30 * DEG);
+    expect(MOTO.leanMax).toBeGreaterThanOrEqual(27 * DEG);
     for (const V of [12, 22, 35]) {
       for (const isPlayer of [true, false]) {
         const { m, env } = rolling(V, isPlayer);
@@ -55,7 +55,7 @@ describe('moto: inclinación', () => {
     let prev = 0;
     for (const q of r) {
       expect(Math.abs(q.lean)).toBeLessThanOrEqual(fin + 1e-4); // sin sobrepaso
-      expect(Math.abs(q.lean - prev)).toBeLessThan(1.2 * DEG); // sin saltos por cuadro
+      expect(Math.abs(q.lean - prev)).toBeLessThan(1.4 * DEG); // sin saltos por cuadro (v3.16: algo más de inclinación)
       prev = q.lean;
     }
     const back = hold(m, env, 12, 0, 60);
