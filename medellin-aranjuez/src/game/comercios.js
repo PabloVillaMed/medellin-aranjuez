@@ -84,6 +84,9 @@ const PINTAS = {
   barberia: [{ torso: 'camiseta-negra', piernas: 'jean-negro', pies: 'tenis-blancos', cuello: 'cadena-plateada' }, { torso: 'camiseta-blanca', piernas: 'jean-azul', pies: 'tenis-blancos', cabeza: 'gorra-curva-negra' }],
   ferreteria: [{ torso: 'camiseta-gris', piernas: 'jean-azul', pies: 'tenis-negros' }, { torso: 'camisa-cuadros', piernas: 'pantalon-dril', pies: 'tenis-negros' }],
   gimnasio: [{ torso: 'camiseta-negra', piernas: 'sudadera-negra', pies: 'tenis-blancos' }, { torso: 'camiseta-roja', piernas: 'sudadera-gris', pies: 'tenis-negros' }],
+  // (v3.13) El carnicero de bata blanca y la frutera.
+  carniceria: [{ torso: 'camisa-blanca-larga', piernas: 'jean-azul', pies: 'tenis-blancos', cabeza: 'gorra-plana-blanca' }, { torso: 'camisa-blanca-larga', piernas: 'pantalon-dril', pies: 'tenis-negros' }],
+  fruteria: [{ torso: 'camiseta-verdiblanca', piernas: 'jean-claro', pies: 'chanclas', cabeza: 'gorra-curva-verde' }, { torso: 'camisa-cuadros', piernas: 'jean-azul', pies: 'tenis-blancos' }],
   // Los que entrenan (en el gimnasio también los clientes van de sudadera).
   gimnasioCliente: [
     { torso: 'camiseta-gris', piernas: 'sudadera-azul', pies: 'tenis-azules' },
@@ -99,6 +102,8 @@ const FRASES = {
   barberia: { saludo: 'barbero', gracias: 'barbero_gracias', cliente: 'cliente_barberia', respuesta: 'barbero_charla' },
   ferreteria: { saludo: 'ferretero', cliente: 'cliente_ferreteria' },
   gimnasio: { saludo: 'instructor', gracias: 'instructor_gracias', cliente: 'cliente_gimnasio', respuesta: 'instructor_charla' },
+  carniceria: { saludo: 'carnicero', gracias: 'carnicero_gracias', cliente: 'cliente_carniceria', respuesta: 'carnicero_charla' },
+  fruteria: { saludo: 'frutero', gracias: 'frutero_gracias', cliente: 'cliente_fruteria', respuesta: 'frutero_charla' },
 };
 const frase = (tema, k, def) => FRASES[tema]?.[k] ?? def;
 
@@ -324,7 +329,7 @@ export class Comercios {
       // (El que compra o la que espera primero; si no, cualquiera.)
       for (const s of spots.slice(0, n)) cola.push({ ...s, female: s.female ?? rng.chance(0.4) });
     }
-    const label = r.tema === 'almacen' ? 'Vendedora' : r.tema === 'barberia' ? 'Barbero' : r.tema === 'ferreteria' ? (femTendero ? 'Ferretera' : 'Ferretero') : r.tema === 'gimnasio' ? (femTendero ? 'Instructora' : 'Instructor') : femTendero ? 'Tendera' : 'Tendero';
+    const label = r.tema === 'almacen' ? 'Vendedora' : r.tema === 'barberia' ? 'Barbero' : r.tema === 'ferreteria' ? (femTendero ? 'Ferretera' : 'Ferretero') : r.tema === 'gimnasio' ? (femTendero ? 'Instructora' : 'Instructor') : r.tema === 'carniceria' ? (femTendero ? 'Carnicera' : 'Carnicero') : r.tema === 'fruteria' ? (femTendero ? 'Frutera' : 'Frutero') : femTendero ? 'Tendera' : 'Tendero';
     return { r, cola, peds: [], tendero: null, charla: null, rng, label, saludo: this.inside === r ? this.t + SALUDO_DEMORA : 0, charlaT: this.t + rng.range(4, 8), respT: 0 };
   }
 

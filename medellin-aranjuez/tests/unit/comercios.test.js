@@ -164,6 +164,50 @@ describe('comercios a los que se entra', () => {
     expect(poi.menu).toBe(MENUS_COMERCIO.gimnasio);
   });
 
+  it('carnicería y frutería (v3.13): el tema sale del aviso, con su horario y su menú', () => {
+    expect(temaAviso('carniceria', 'Carnicería La Mejor')).toBe('carniceria');
+    expect(temaAviso('fruteria', 'Legumbrería La Huerta')).toBe('fruteria');
+    expect(planComercio('carniceria90', 'carniceria').tema).toBe('carniceria');
+    expect(HORARIOS.carniceria).toEqual([7, 19]);
+    expect(HORARIOS.fruteria).toEqual([6, 20]);
+    expect(MENUS_COMERCIO.carniceria.map((m) => m.id)).toContain('molida');
+    expect(MENUS_COMERCIO.fruteria.map((m) => m.id)).toContain('jugo');
+    for (const t of ['carniceria', 'fruteria']) {
+      expect(COMERCIO_TEMAS[t], t).toBeTruthy();
+      expect(COMERCIO.CUPOS[t], t).toBeGreaterThan(0);
+    }
+  });
+
+  enCiudad('carnicería y frutería (v3.13): vitrina de carne, mesón y ganchos; canastillas de fruta; se llega al mostrador', () => {
+    const car = L.filter((r) => r.tema === 'carniceria');
+    const fru = L.filter((r) => r.tema === 'fruteria');
+    expect(car.length).toBeGreaterThan(0);
+    expect(fru.length).toBeGreaterThan(0);
+    // La Carnicería La 90 (de OpenStreetMap) es una de ellas, con el menú en su lugar de afuera.
+    const c90 = byId('carniceria90');
+    expect(c90?.tema).toBe('carniceria');
+    expect(C.pois.find((p) => p.id === 'carniceria90')?.menu).toBe(MENUS_COMERCIO.carniceria);
+    for (const r of car) {
+      const m = r.items.find((it) => it.t === 'mostrador');
+      expect(m.frente, r.id).toBe('vitrina-carne');
+      for (const t of ['meson', 'ganchos']) expect(r.items.some((it) => it.t === t), `${r.id} ${t}`).toBe(true);
+      // Los ganchos van por encima del mesón (no estorban al carnicero).
+      const g = r.items.find((it) => it.t === 'ganchos');
+      const ms = r.items.find((it) => it.t === 'meson');
+      expect(g.y - 0.75, r.id).toBeGreaterThan(ms.y + ms.h);
+    }
+    for (const r of fru) {
+      expect(r.items.filter((it) => it.t === 'fruteros').length, r.id).toBeGreaterThan(0);
+      expect(r.items.find((it) => it.t === 'mostrador').encima, r.id).toContain('licuadoras');
+    }
+    // Se llega caminando del andén al punto de la compra (con la cortina arriba).
+    for (const r of [car[0], fru[0]]) {
+      const to = r.spots.mostrador[0];
+      const s = withDoorOpen(r, () => entrarHasta(r, to));
+      expect(Math.hypot(s.pos.x - to.x, s.pos.z - to.z), r.id).toBeLessThan(0.6);
+    }
+  });
+
   it('horario por tema: de día abierto, de noche cortina abajo', () => {
     expect(HORARIOS.tienda).toEqual([6, 22]);
     expect(HORARIOS.panaderia).toEqual([5, 20]);
