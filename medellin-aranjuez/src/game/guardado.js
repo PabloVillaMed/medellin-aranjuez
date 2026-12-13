@@ -138,6 +138,21 @@ function vaMasAdelante(r, data, chapters) {
 }
 
 /**
+ * Junta dos avances guardados sin perder nada: la historia más avanzada (con
+ * su partida) y todas las misiones cumplidas de los dos.
+ */
+function juntarAvance(a, b, chapters) {
+  const masB = comparaRango(rangoHistoria(b.story, chapters), rangoHistoria(a.story, chapters)) > 0;
+  const base = masB ? b : a;
+  return {
+    ...base,
+    story: masB ? b.story : a.story,
+    missions: [...new Set([...(a.missions ?? []), ...(b.missions ?? [])])],
+    playTime: Math.max(a.playTime ?? 0, b.playTime ?? 0),
+  };
+}
+
+/**
  * Guarda la partida y su respaldo. No escribe si la partida o el respaldo
  * guardados son de una versión más nueva (otra pestaña ya actualizada):
  * devuelve false. Si el respaldo es de otra partida y va más adelante, antes
@@ -152,7 +167,7 @@ export function escribirPartida(storage, data, build, chapters = []) {
     const previo = respaldoValido(respActual);
     if (previo && previo.partida !== data.partida && vaMasAdelante(previo, data, chapters)) {
       const rescate = respaldoValido(leerJSON(storage, RESCATE_KEY));
-      if (!rescate || !vaMasAdelante(rescate, previo, chapters)) storage.setItem(RESCATE_KEY, JSON.stringify(previo));
+      storage.setItem(RESCATE_KEY, JSON.stringify(rescate ? juntarAvance(rescate, previo, chapters) : previo));
     }
     storage.setItem(SAVE_KEY, JSON.stringify(conMarca));
     storage.setItem(
@@ -174,8 +189,9 @@ function avanceAparte(storage, chapters) {
   const save = leerPartida(storage, chapters);
   let mejor = null;
   for (const r of [respaldoValido(leerJSON(storage, RESCATE_KEY)), respaldoValido(leerJSON(storage, RESPALDO_KEY))]) {
-    if (!r || (save && save.partida === r.partida) || !vaMasAdelante(r, save, chapters)) continue;
-    if (!mejor || vaMasAdelante(r, mejor, chapters)) mejor = r;
+    // Aunque sea la misma partida: una pestaña vieja de esa partida pudo guardar por detrás del rescate.
+    if (!r || !vaMasAdelante(r, save, chapters)) continue;
+    mejor = mejor ? juntarAvance(mejor, r, chapters) : r;
   }
   return { save, r: mejor };
 }

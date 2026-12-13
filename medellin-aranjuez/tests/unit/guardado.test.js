@@ -164,4 +164,27 @@ describe('guardado de la partida', () => {
     expect(JSON.parse(s.getItem(RESCATE_KEY)).partida).toBe('abc');
     expect(rescatePendiente(memoria(), CHAPTERS)).toBeNull();
   });
+
+  it('dos avances distintos guardados aparte se juntan, no se pisan', () => {
+    const s = memoria();
+    // Rescate A: capítulo 2 con una misión que B no tiene.
+    escribirPartida(s, { partida: 'A', missions: ['raponazo', 'mandingas', 'cobradores'], stats: { playTime: 1200 }, story: { chapter: 'cap2', step: 1, stepId: 'firmas' } }, '3.14.2', CHAPTERS);
+    escribirPartida(s, { partida: 'X', missions: [], stats: { playTime: 5 }, story: { chapter: 'cap1', step: 0 } }, '3.14.2', CHAPTERS);
+    // B: capítulo 3 sin esa misión; luego otra partida nueva lo pisaría.
+    escribirPartida(s, { partida: 'B', missions: ['cobradores', 'firmas', 'papeles'], stats: { playTime: 3000 }, story: { chapter: 'cap3', step: 1, stepId: 'mural' } }, '3.14.2', CHAPTERS);
+    escribirPartida(s, { partida: 'C', missions: [], stats: { playTime: 5 }, story: { chapter: 'cap1', step: 0 } }, '3.14.2', CHAPTERS);
+    const r = rescatePendiente(s, CHAPTERS);
+    expect(r.story.chapter).toBe('cap3');
+    expect(r.missions).toEqual(expect.arrayContaining(['raponazo', 'mandingas', 'papeles']));
+  });
+
+  it('ofrece el rescate aunque sea la misma partida si va más adelante', () => {
+    const s = memoria();
+    escribirPartida(s, partidaCap3(), '3.14.2', CHAPTERS);
+    escribirPartida(s, { partida: 'B', missions: [], stats: { playTime: 5 }, story: { chapter: 'cap1', step: 0 } }, '3.14.2', CHAPTERS);
+    // Una pestaña vieja de la misma partida guarda en el capítulo 2.
+    escribirPartida(s, { ...partidaCap3(), missions: ['raponazo', 'mandingas', 'cobradores'], story: { chapter: 'cap2', step: 1, stepId: 'firmas' } }, '3.14.2', CHAPTERS);
+    expect(rescatePendiente(s, CHAPTERS)?.story.chapter).toBe('cap3');
+    expect(recuperarRescate(s, CHAPTERS).story.chapter).toBe('cap3');
+  });
 });
