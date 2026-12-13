@@ -45,6 +45,7 @@ import { pintaDiaria } from '../sim/ropa.js';
 import { makeRng } from '../sim/rng.js';
 import { suavizarPesos } from './pesosSuaves.js';
 import { groundHeight } from '../sim/terrain.js';
+import { MOTO } from '../sim/vehiclePhysics.js';
 
 export { ProceduralRig, buildWeaponMesh };
 // Utilidades de pose para las actividades (render/activityPoses.js).
@@ -182,6 +183,48 @@ export const RIDE = {
   wheelieBend: 0.45,
   /** Por debajo de esta rapidez (m/s) el pie izquierdo baja al piso. */
   footDownSpeed: 1.2,
+  /**
+   * Sentado (v3.14.1): la articulación de la cadera va hipOverSeat m sobre el
+   * cojín (antes 9 cm: quedaba casi de pie, con las piernas estiradas) y
+   * seatFwd m delante del centro del sillín, cerca del tanque.
+   */
+  hipOverSeat: 0.045,
+  seatFwd: 0.05,
+  /** Torso hacia el manubrio (rad de la cadera al cuello) y, si aun así el brazo pasa de `reach` de su largo, se dobla más (hasta bendMax rad de más). */
+  bend: 0.6,
+  reach: 0.84,
+  bendMax: 0.4,
+  /** Codos abiertos (hacia afuera) y caídos: polos de la IK del brazo. */
+  elbowOut: 0.9,
+  elbowDown: 0.65,
+  /**
+   * Al girar (`giro`, -1..1, + a la izquierda: de la inclinación y, despacio,
+   * del manubrio): el pecho gira hacia la curva (chestTwist rad), el hombro de
+   * adentro baja (shoulderDrop rad) y el de afuera sube (shoulderLift), el codo
+   * de adentro se dobla y cae (elbowIn) y el de afuera se abre (elbowOpen); la
+   * rodilla de adentro se abre un poco (kneeOpen).
+   */
+  turnLean: 0.3,
+  turnSteer: 0.45,
+  turnSlow: 7,
+  turnRate: 5,
+  chestTwist: 0.26,
+  shoulderDrop: 0.16,
+  shoulderLift: 0.08,
+  elbowIn: 0.8,
+  elbowOpen: 0.6,
+  kneeOpen: 0.5,
+  /** Parado con el pie en el piso: la moto se ladea hacia ese pie (rad) y el cuerpo se queda más derecho (fracción). */
+  standTilt: 0.21,
+  standUpright: 0.8,
+  /** Y la cadera se corre standSlide m hacia ese lado del sillín. */
+  standSlide: 0.06,
+  /** Si con eso el pie no alcanza el piso (moto alta), la ladea hasta standExtra rad más. */
+  standExtra: 0.09,
+  /** El pie del piso: ankleUp m sobre el piso (en la punta del pie), footOut m afuera de la estribera y footFwd m adelante. */
+  ankleUp: 0.12,
+  footOut: 0.16,
+  footFwd: 0.1,
 };
 // Carro (_driveArms): las manos giran con el volante y el cuerpo se va con la curva.
 export const DRIVE = {
@@ -418,6 +461,20 @@ function pointBone(bone, dir, weight = 1) {
   const cur = _v.copy(X_AXIS).applyQuaternion(_q);
   _q2.setFromUnitVectors(cur, dir).multiply(_q); // nueva orientación en mundo
   setWorldQuat(bone, _q2, weight);
+}
+
+/** Apunta el pie para que la línea del tobillo a los dedos (`toe`) quede en `dir` (sin dedos: el eje del hueso). */
+const _fa = new THREE.Vector3();
+const _fb = new THREE.Vector3();
+function aimFoot(foot, toe, dir, weight = 1) {
+  if (!toe) return pointBone(foot, dir, weight);
+  foot.getWorldPosition(_fa);
+  const cur = toe.getWorldPosition(_fb).sub(_fa);
+  if (cur.lengthSq() < 1e-8) return pointBone(foot, dir, weight);
+  cur.normalize();
+  foot.getWorldQuaternion(_q);
+  _q2.setFromUnitVectors(cur, dir).multiply(_q);
+  setWorldQuat(foot, _q2, weight);
 }
 
 /** Pone la orientación de mundo de un hueso (mezclada con `weight`). */
@@ -1276,6 +1333,11 @@ export class SkinnedRig {
     // Moto: puntos del modelo (asiento, puños, estriberas) y velocidad (vehicleMesh).
     const ride = driving === 'moto' ? this.root.parent?.userData.ride : null;
     this.footDown = damp(this.footDown, ride && Math.abs(ride.speed) < RIDE.footDownSpeed ? 1 : 0, 5, step);
+    // Giro (+ a la izquierda): de la inclinación y, despacio, del manubrio.
+    // Casi quieta, la moto se recuesta sola sobre el pie (MOTO.stopLean): eso no es girar.
+    const apoyo = ride ? MOTO.stopLean * (1 - clamp(Math.abs(ride.speed ?? 0) / MOTO.stopSpeed, 0, 1)) : 0;
+    const giroT = ride ? clamp(((ride.lean ?? 0) - apoyo) / RIDE.turnLean - ((ride.steer ?? 0) / RIDE.turnSteer) * (1 - smoothstep(clamp(Math.abs(ride.speed) / RIDE.turnSlow, 0, 1))), -1, 1) : 0;
+    this.giro = damp(this.giro ?? 0, giroT, RIDE.turnRate, step);
     // Agachado sobre el tanque a alta velocidad (no en caballito).
     const tuckT = ride && !(ride.wheelie > 0.05) ? smoothstep(clamp((Math.abs(ride.speed) - RIDE.tuckFrom) / (RIDE.tuckFull - RIDE.tuckFrom), 0, 1)) : 0;
     this.tuck = damp(this.tuck ?? 0, tuckT, 3, step);
@@ -1653,7 +1715,8 @@ export class SkinnedRig {
     // En las curvas la cadera se corre un poco hacia adentro (RIDE.hipShift).
     const lean = (ride.lean ?? 0) * (1 - aim * 0.5);
     const pel = veh.worldToLocal(B.Bip01_Pelvis.getWorldPosition(new THREE.Vector3()));
-    const tgt = new THREE.Vector3(clamp(-lean * RIDE.hipShift, -0.05, 0.05), ride.seatY + 0.09 * (this.scale / 0.97), ride.seatZ - 0.02);
+    const down0 = this.footDown ?? 0;
+    const tgt = new THREE.Vector3(clamp(-lean * RIDE.hipShift, -0.05, 0.05) - RIDE.standSlide * down0, ride.seatY + RIDE.hipOverSeat * (this.scale / 0.97), ride.seatZ - RIDE.seatFwd);
     this.model.position.add(tgt.sub(pel).multiplyScalar(w));
     // Montándose (o bajándose), el pie de apoyo se sube a su estribera y la cadera con él.
     const mounting = mside != null;
@@ -1668,22 +1731,68 @@ export class SkinnedRig {
     // endereza un poco contra la inclinación de la moto.
     const spine = B.Bip01_Spine ?? B.Bip01_Spine1;
     const neck = B.Bip01_Neck ?? B.Bip01_Head;
+    const giro = (this.giro ?? 0) * (1 - aim * 0.6);
+    // Muñeca sobre el puño: un poco detrás y encima del centro del puño.
+    const wristAt = (s) => toW(ride.grips[s < 0 ? 0 : 1]).addScaledVector(fwd, -0.06).addScaledVector(up, 0.03).addScaledVector(right, -s * 0.01);
     if (spine && neck) {
       const tuck = this.tuck ?? 0;
-      const bend = 0.5 + RIDE.tuckBend * tuck + RIDE.wheelieBend * Math.max(0, ride.wheelie ?? 0) + MOUNT_LEG.extraBend * bell;
-      const s0 = spine.getWorldPosition(new THREE.Vector3());
-      const cur = neck.getWorldPosition(new THREE.Vector3()).sub(s0).normalize();
-      const want = up.clone().multiplyScalar(Math.cos(bend)).addScaledVector(fwd, Math.sin(bend)).addScaledVector(right, -lean * RIDE.bodyLean).normalize();
-      spine.getWorldQuaternion(_q2);
-      // Montándose (o bajándose), el torso va hacia el manubrio mientras pasa la pierna.
+      // Parado con el pie en el piso la moto se ladea (vehicleMesh, ride.apoyo) y el cuerpo se queda derecho.
+      const stand = (this.footDown ?? 0) * RIDE.standTilt * RIDE.standUpright;
+      let bend = RIDE.bend + RIDE.tuckBend * tuck + RIDE.wheelieBend * Math.max(0, ride.wheelie ?? 0) + MOUNT_LEG.extraBend * bell;
+      const spine0 = _rq[0].copy(spine.quaternion);
       const sw = Math.max(w, MOUNT_LEG.bodyLean * bell);
-      setWorldQuat(spine, _q.setFromUnitVectors(cur, want).multiply(_q2), sw);
+      const setBend = (b) => {
+        spine.quaternion.copy(spine0);
+        spine.updateMatrixWorld(true);
+        const s0 = spine.getWorldPosition(new THREE.Vector3());
+        const cur = neck.getWorldPosition(new THREE.Vector3()).sub(s0).normalize();
+        const want = up.clone().multiplyScalar(Math.cos(b)).addScaledVector(fwd, Math.sin(b)).addScaledVector(right, -lean * RIDE.bodyLean + stand).normalize();
+        spine.getWorldQuaternion(_q2);
+        // Montándose (o bajándose), el torso va hacia el manubrio mientras pasa la pierna.
+        setWorldQuat(spine, _q.setFromUnitVectors(cur, want).multiply(_q2), sw);
+      };
+      setBend(bend);
+      // Sin estirar los brazos: si el hombro queda lejos del puño, el torso se va más adelante.
+      if (B.Bip01_L_UpperArm && B.Bip01_L_Forearm && B.Bip01_L_Hand && w > 0.01) {
+        const S = B.Bip01_L_UpperArm.getWorldPosition(new THREE.Vector3());
+        const arm = S.distanceTo(B.Bip01_L_Forearm.getWorldPosition(_rv[2])) + B.Bip01_L_Forearm.getWorldPosition(_rv[2]).distanceTo(B.Bip01_L_Hand.getWorldPosition(_rv[1]));
+        let over = 0;
+        for (const sd of [-1, 1]) {
+          const sh = B[`Bip01_${sd < 0 ? 'L' : 'R'}_UpperArm`].getWorldPosition(_rv[1]);
+          over = Math.max(over, sh.distanceTo(wristAt(sd)) - RIDE.reach * arm);
+        }
+        if (over > 0) {
+          const r = S.distanceTo(spine.getWorldPosition(_rv[1]));
+          bend += Math.min(RIDE.bendMax, (1.25 * over) / Math.max(r, 0.2));
+          setBend(bend);
+        }
+      }
+      // Al girar: el pecho hacia la curva y el hombro de adentro abajo.
+      const chest = B.Bip01_Spine2 ?? B.Bip01_Spine1;
+      if (chest && chest !== spine && Math.abs(giro) > 1e-3) {
+        chest.getWorldQuaternion(_q2);
+        setWorldQuat(chest, _q.setFromAxisAngle(up, giro * RIDE.chestTwist * w).multiply(_q2), 1);
+      }
+      for (const sd of [-1, 1]) {
+        const cl = B[`Bip01_${sd < 0 ? 'L' : 'R'}_Clavicle`];
+        if (!cl || Math.abs(giro) < 1e-3) continue;
+        const din = Math.max(0, -sd * giro);
+        const dout = Math.max(0, sd * giro);
+        cl.getWorldQuaternion(_q2);
+        setWorldQuat(cl, _q.setFromAxisAngle(fwd, sd * (RIDE.shoulderDrop * din - RIDE.shoulderLift * dout) * w).multiply(_q2), 1);
+      }
       if (B.Bip01_Head) {
         B.Bip01_Head.getWorldQuaternion(_q2);
         const look = clamp(lean * RIDE.headLook, -RIDE.headLookMax, RIDE.headLookMax) * w;
         _q.setFromAxisAngle(up, look).multiply(_rq[0].setFromAxisAngle(fwd, lean * RIDE.headLevel * w)).multiply(_rq[1].setFromAxisAngle(right, (0.3 + RIDE.tuckHead * tuck) * w));
         setWorldQuat(B.Bip01_Head, _q.multiply(_q2), 1);
       }
+    }
+    // La moto se ladea hacia el pie que va al piso (solo la del que maneja: vehicleMesh lo lee).
+    // (Rad de ladeo; el del parrillero no lo lee nadie: su grupo no es la moto.)
+    if (ride === veh.userData.ride) {
+      ride.apoyo = (this.footDown ?? 0) * w * (RIDE.standTilt + (this.apoyoExtra ?? 0));
+      ride.apoyoVivo = 4;
     }
 
     // 3. Manos en los puños: la muñeca un poco detrás y encima del centro del puño.
@@ -1694,9 +1803,15 @@ export class SkinnedRig {
       ['R', 1, hw * (1 - aim)],
     ]) {
       if (wt < 0.01) continue;
-      const g = ride.grips[s < 0 ? 0 : 1];
-      const wrist = toW(g).addScaledVector(fwd, -0.06).addScaledVector(up, 0.03).addScaledVector(right, -s * 0.01);
-      const pole = right.clone().multiplyScalar(s * 0.8).addScaledVector(up, -0.5).addScaledVector(fwd, -0.4);
+      const wrist = wristAt(s);
+      // Codos abiertos y caídos; al girar, el de adentro se dobla y cae y el de afuera se abre.
+      const din = Math.max(0, -s * giro);
+      const dout = Math.max(0, s * giro);
+      const pole = right
+        .clone()
+        .multiplyScalar(s * (RIDE.elbowOut + RIDE.elbowOpen * dout))
+        .addScaledVector(up, -RIDE.elbowDown - RIDE.elbowIn * din)
+        .addScaledVector(fwd, -0.4);
       ik2(B[`Bip01_${side}_UpperArm`], B[`Bip01_${side}_Forearm`], B[`Bip01_${side}_Hand`], wrist, pole, wt);
       // Dedos hacia adelante y abajo, envolviendo el puño.
       pointBone(B[`Bip01_${side}_Hand`], fwd.clone().addScaledVector(up, -0.55).addScaledVector(right, s * 0.15).normalize(), wt);
@@ -1716,10 +1831,18 @@ export class SkinnedRig {
       // Tobillo sobre la estribera (el metatarso apoya en ella).
       const ankle = toW(peg).addScaledVector(up, 0.07).addScaledVector(fwd, -0.06);
       const onPegAnkle = mounting && s === mside ? ankle.clone() : null;
-      let pole = fwd.clone().addScaledVector(right, -s * 0.12).addScaledVector(up, 0.2);
+      // Rodillas contra el tanque; al girar, la de adentro se abre un poco.
+      let pole = fwd
+        .clone()
+        .addScaledVector(right, -s * 0.12 + s * RIDE.kneeOpen * Math.max(0, -s * giro))
+        .addScaledVector(up, 0.2);
       const down = s < 0 ? this.footDown : 0;
       if (down > 0.01) {
-        const ground = toW({ x: peg.x - 0.2, y: 0.08, z: peg.z - 0.12 });
+        // Al piso de verdad (la moto está ladeada): en la punta del pie, afuera y un poco adelante.
+        const ground = toW({ x: peg.x + Math.sign(peg.x || -1) * RIDE.footOut, y: 0, z: peg.z - RIDE.footFwd });
+        // El piso bajo el pie (en la loma no es el mismo que bajo la moto).
+        this._pisoPie = groundHeight(ground.x, ground.z, veh.getWorldPosition(_rv[2]).y + 0.5);
+        ground.y = this._pisoPie + RIDE.ankleUp;
         ankle.lerp(ground, down);
         pole = pole.lerp(right.clone().multiplyScalar(s * 0.6).add(fwd), down);
       }
@@ -1753,10 +1876,21 @@ export class SkinnedRig {
       if (lw < 0.01) continue;
       // (Con la bisagra de la rodilla: la pierna no da vueltas aunque suba mucho.)
       ikLeg(thigh, calf, foot, ankle, pole, lw);
-      const toes = fwd.clone().addScaledVector(up, planted ? -0.15 : -0.35).normalize();
+      // Del tobillo a los dedos: en la estribera, la planta casi plana (la punta
+      // apenas abajo); en el piso, en la punta del pie. (Antes se apuntaba el
+      // eje del hueso del pie, que no va hacia los dedos: la punta quedaba
+      // mirando al cielo.)
+      const toes = fwd.clone().addScaledVector(up, planted && down < 0.5 ? -0.3 : -0.42).normalize();
+      if (down > 0.01) toes.lerp(fwd.clone().multiplyScalar(0.45).addScaledVector(up, -0.9).normalize(), down).normalize();
       // Pasando por encima, el pie suelto: la punta hacia atrás y un poco abajo (no clavada en el sillín).
       if (swing > 0) toes.lerp(fwd.clone().negate().addScaledVector(up, -0.3).normalize(), swing).normalize();
-      pointBone(foot, toes, lw);
+      aimFoot(foot, B[`Bip01_${side}_Toe0`], toes, lw);
+      if (s < 0 && ride === veh.userData.ride) {
+        // ¿Alcanzó el piso? Lo que le falte se lo da ladeando más la moto (de a poco).
+        const dedo = B[`Bip01_${side}_Toe0`] ?? foot;
+        const falta = down > 0.5 ? dedo.getWorldPosition(_rv[2]).y - ((this._pisoPie ?? veh.getWorldPosition(_rv[1]).y) + 0.025) : -0.1;
+        this.apoyoExtra = clamp((this.apoyoExtra ?? 0) + 0.25 * falta, 0, RIDE.standExtra);
+      }
     }
   }
 
