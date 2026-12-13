@@ -16,7 +16,7 @@ import { stepSirena } from '../sim/sirena.js';
 import { VehicleView } from '../render/vehicleMesh.js';
 import { VEHICLE_VARIANTS, pickVariant, randomPaint } from '../sim/vehicleVariants.js';
 import { ARTICULADOS, crearRemolque, pasoRemolque } from '../sim/articulado.js';
-import { BUS, RUTA, circuitoRuta, paradaAdelante, paradasRuta, retornoRuta, rutaAlAzar } from '../sim/rutasBus.js';
+import { BUS, RUTA, circuitoRuta, muelleAdelante, paradaAdelante, paradasRuta, retornoRuta, rutaAlAzar } from '../sim/rutasBus.js';
 import { CharacterRig, randomLook } from '../render/characterRig.js';
 import { skipWhenHidden } from '../render/staticScene.js';
 import { walkStyle, walkSpeedScale, standingActivity, walkingActivity, speechGesture, idleVariant } from '../sim/animSelect.js';
@@ -575,17 +575,21 @@ export class World {
     const b = v.bus;
     const s = v.state;
     if (b.ultima && dist2D(s.x, s.z, b.ultima.x, b.ultima.z) > BUS.olvido) b.ultima = null;
+    const metro = v.ruta.variante === 'metroplus';
+    const paradas = paradasRuta(this.city, this.graph, v.ruta);
+    // El Metroplús se arrima a la plataforma al llegar y vuelve a su carril al salir.
+    if (metro) b.muelle = muelleAdelante(s, paradas);
     if (b.espera > 0) {
       b.espera -= dt;
       v.honk = 0;
       return 0;
     }
-    const metro = v.ruta.variante === 'metroplus';
-    const pa = paradaAdelante(s, paradasRuta(this.city, this.graph, v.ruta), b.ultima, metro);
+    const pa = paradaAdelante(s, paradas, b.ultima, metro);
     if (!pa) return blocked;
     // La puerta de adelante va ~4 m adelante del centro: se detiene con la parada ahí.
     if (pa.along < 7 && Math.abs(s.forwardSpeed) < 1.2) {
-      b.espera = BUS.espera[0] + this.rng.next() * BUS.espera[1];
+      const E = metro ? BUS.esperaMetroplus : BUS.espera;
+      b.espera = E[0] + this.rng.next() * E[1];
       b.ultima = pa.p;
       return 0;
     }
@@ -659,6 +663,7 @@ export class World {
         const opts = apOpts;
         opts.cruise = v.fugitivo ? v.cruise : v.panic > 0 ? 17 : v.cruise; // (el que huye en una misión va a su ritmo)
         opts.blockedAhead = v.bus && !nav ? this._paradaBus(v, blocked, dt) : blocked;
+        opts.muelle = !nav ? (v.bus?.muelle ?? null) : null;
         // Al final del carril del Metroplús (la ruta sigue fuera del mapa): sale
         // y vuelve a entrar subiendo si nadie lo ve; si no, espera en la punta.
         if (v.ruta?.retorno && !nav) {

@@ -554,6 +554,7 @@ export class AnimalSim {
       cornerCool: 2,
       crossCool: r.range(5, CROSS_COOLDOWN),
       crossTo: -1,
+      crossFrom: -1,
       crossT: 0,
       onRoad: false,
       home: k,
@@ -948,9 +949,10 @@ export class AnimalSim {
       const links = this.cross[a.node];
       if (a.kind === 'perro' && links && a.crossCool <= 0 && r.chance(CROSS_CHANCE)) {
         const to = links[Math.floor(r.next() * links.length) % links.length];
-        if (this._clear(a.node, to)) {
+        if (this._clear(a.node, to) && this._libre(a, to)) {
           a.mode = 'cross';
           a.act = '';
+          a.crossFrom = a.node;
           a.crossTo = to;
           a.crossT = 0;
           a.hurry = false;
@@ -970,6 +972,16 @@ export class AnimalSim {
   }
 
   /** ¿Se puede cruzar de `k` a `to`? Ningún carro cerca del trayecto (ni uno rápido que venga). */
+  /** Nada (un árbol, una matera, un poste) en la línea recta de donde está hasta el otro lado. */
+  _libre(a, to) {
+    const ex = this.px[to] - a.x;
+    const ez = this.pz[to] - a.z;
+    const l = Math.hypot(ex, ez);
+    const n = Math.ceil(l / 0.4);
+    for (let i = 1; i < n; i++) if (this.blocked(a.x + (ex * i) / n, a.z + (ez * i) / n)) return false;
+    return true;
+  }
+
   _clear(k, to) {
     const ax = this.px[k];
     const az = this.pz[k];
@@ -1064,6 +1076,7 @@ export class AnimalSim {
     a.onRoad = false;
     a.hurry = false;
     a.crossTo = -1;
+    a.crossFrom = -1;
     a.crossCool = CROSS_COOLDOWN;
     a.cornerCool = 8;
     a.mode = 'walk';
@@ -1092,6 +1105,11 @@ export class AnimalSim {
       if (a.stuck > 0.8 && a.mode !== 'cross') {
         a.stuck = 0;
         this._turnAround(a);
+      } else if (a.stuck > 1.2 && a.mode === 'cross' && a.crossFrom >= 0) {
+        // Trancado en plena calle (algo se le atravesó): se devuelve al andén de donde salió.
+        a.stuck = 0;
+        a.crossTo = a.crossFrom;
+        a.crossFrom = -1;
       }
       return 0;
     }
