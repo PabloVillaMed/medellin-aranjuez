@@ -759,8 +759,9 @@ export class StoryDirector {
     }
     c.focus.y = actor.y;
     g.audio.listener = { x: g.camera.position.x, y: g.camera.position.y, z: g.camera.position.z };
-    // El motor de la moto del raponazo (con su Doppler al pasar).
-    if (this.moto?.started) g.audio.updateTraffic?.([this.moto.v], dt);
+    // El motor de la moto del raponazo (con su Doppler al pasar). Al final de
+    // la calle ya no se ve: se le pasa la lista vacía para callar su voz.
+    if (this.moto?.started) g.audio.updateTraffic?.(this.moto.s < this.moto.ruta.length ? [this.moto.v] : [], dt);
   }
 
   _skip() {

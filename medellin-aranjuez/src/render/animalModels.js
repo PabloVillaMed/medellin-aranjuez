@@ -63,14 +63,14 @@ export function loft(sections, ring = 14) {
       const b = i * ring + ((j + 1) % ring);
       const c = a + ring;
       const d = b + ring;
-      idx.push(a, c, b, b, c, d);
+      idx.push(a, b, c, b, d, c); // hacia afuera: el anillo gira en contra del reloj mirando por la curva
     }
   }
   for (let j = 0; j < ring; j++) {
-    idx.push(iA, j, (j + 1) % ring);
+    idx.push(iA, (j + 1) % ring, j);
     const a = (n - 1) * ring + j;
     const b = (n - 1) * ring + ((j + 1) % ring);
-    idx.push(iB, b, a);
+    idx.push(iB, a, b);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

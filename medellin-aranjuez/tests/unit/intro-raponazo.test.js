@@ -74,6 +74,7 @@ describe('cinemática de entrada con el raponazo', () => {
     let lento = 1;
     let fadeEnCortes = 0;
     let titulo = false;
+    let calladas = 0;
     for (let i = 0; i < 60 * 240 && dir.cinematic && !dir.cinematic.ending; i++) {
       // (Sin audio, cada línea dura según su texto.)
       dir.updateCinematic(1 / 60, nada);
@@ -84,6 +85,8 @@ describe('cinemática de entrada con el raponazo', () => {
         lento = Math.min(lento, dir.timeScale);
         if (c.t > 0.05 && !c.out) fadeEnCortes = Math.max(fadeEnCortes, g.fade);
         expect(moto.v.view.group.visible || moto.s >= moto.ruta.length).toBe(true);
+        // Ya perdida de vista al final de la calle, su motor se calla.
+        if (moto.s >= moto.ruta.length) calladas += g.audio.updateTraffic.mock.lastCall?.[0].length === 0 ? 1 : 0;
       }
       if (c.i === 6 && c.shots[6].title === '¡RAPONAZO!') titulo = true;
     }
@@ -92,6 +95,7 @@ describe('cinemática de entrada con el raponazo', () => {
     expect(lento).toBeLessThan(0.3);
     expect(g.audio.hit).toHaveBeenCalledTimes(1); // el golpe del arrebato
     expect(titulo).toBe(true);
+    expect(calladas).toBeGreaterThan(0);
     // Corte seco entre la llegada, el arrebato y la huida (sin pasar por negro).
     expect(fadeEnCortes).toBeLessThan(0.05);
     // El final: la moto y el bolso ya no están y el tiempo vuelve a la normalidad.
