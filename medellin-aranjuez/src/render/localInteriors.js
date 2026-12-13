@@ -86,6 +86,7 @@ const PISOS = {
   almacen: ['com', 'pisoMadera', 3.2],
   barberia: ['vit', 'piso-ajedrez', 2.4],
   ferreteria: ['vit', 'piso-granito', 4],
+  gimnasio: ['com', 'caucho', 1.0],
 };
 
 // Colores (lineales; > 1 = luz propia).
@@ -227,7 +228,7 @@ let MATS = null;
 function menusTableros() {
   const de = (id) => (LOCAL_SPOTS.find((l) => l.id === id)?.menu ?? []).map((m) => ({ name: m.name, price: m.price }));
   const gen = (t) => (MENUS_COMERCIO[t] ?? []).map((m) => ({ name: m.name, price: m.price }));
-  return { menuPapas: de('mandingas92'), menuGranizados: de('granizados92'), menuPanaderia: gen('panaderia'), menuComidas: gen('comidas'), menuBarberia: gen('barberia') };
+  return { menuPapas: de('mandingas92'), menuGranizados: de('granizados92'), menuPanaderia: gen('panaderia'), menuComidas: gen('comidas'), menuBarberia: gen('barberia'), menuGimnasio: gen('gimnasio') };
 }
 
 /** Materiales de los comercios (uno por atlas, sin sombreado; compartidos por todos los locales y los frentes). */
@@ -355,6 +356,8 @@ const Q4 = new THREE.Quaternion();
 const E4 = new THREE.Euler();
 const V4 = new THREE.Vector3();
 const S4 = new THREE.Vector3();
+const V5 = new THREE.Vector3();
+const ARRIBA = new THREE.Vector3(0, 1, 0);
 const COL = new THREE.Color();
 const hashStr = (s) => {
   let h = 2166136261;
@@ -663,6 +666,16 @@ export class LocalView {
         return this._escalera(it);
       case 'rollos':
         return this._rollos(it);
+      case 'trotadora':
+        return this._trotadora(it);
+      case 'bicicleta':
+        return this._bicicleta(it);
+      case 'banco':
+        return this._banco(it);
+      case 'mancuernero':
+        return this._mancuernero(it);
+      case 'colchonetas':
+        return this._colchonetas(it);
       default:
         return null;
     }
@@ -1821,6 +1834,141 @@ export class LocalView {
     }
     // Las patas de caucho.
     for (const s of [-1, 1]) this.com.caja(xb - 0.025, xb + 0.025, it.y, it.y + 0.04, z + s * 0.21 - 0.03, z + s * 0.21 + 0.03, { col: NEGRO });
+  }
+
+  // ---- gimnasio (v3.12)
+  /** Tubo de radio `rad` de `a` a `b` (puntos [x, y, z]): barras, manubrios, discos. */
+  _rod(a, b, rad, col, seg = 10) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const dz = b[2] - a[2];
+    const len = Math.hypot(dx, dy, dz) || 1e-3;
+    const g = new THREE.CylinderGeometry(rad, rad, len, seg);
+    Q4.setFromUnitVectors(ARRIBA, V5.set(dx / len, dy / len, dz / len));
+    M4.compose(V4.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Q4, S4.set(1, 1, 1));
+    this.com.geom(g, M4, col);
+    g.dispose();
+  }
+
+  /** Trotadora contra el fondo, mirando a la calle: la consola adelante y la banda hacia el muro. */
+  _trotadora(it) {
+    const F = marco(it);
+    const y = it.y;
+    const h = it.h;
+    const W = F.W;
+    const D = F.D;
+    const cuerpo = [[0.16, 0.16, 0.18], [0.62, 0.64, 0.68], [0.12, 0.2, 0.36]][(it.color ?? 0) % 3];
+    this._fbox(F, 0.04, W - 0.04, 0.12, D, y, y + 0.16, { col: cuerpo });
+    this._fbox(F, 0.13, W - 0.13, 0.2, D - 0.06, y + 0.16, y + 0.18, { col: NEGRO });
+    for (const u of [0.04, W - 0.12]) this._fbox(F, u, u + 0.08, 0.2, D - 0.04, y + 0.16, y + 0.2, { col: [0.75, 0.76, 0.78] });
+    // Parales, pasamanos y la consola con su pantallita.
+    for (const u of [0.05, W - 0.11]) {
+      this._fbox(F, u, u + 0.06, 0.1, 0.18, y + 0.16, y + h - 0.12, { col: cuerpo });
+      this._fbox(F, u, u + 0.06, 0.1, 0.62, y + 1.0, y + 1.05, { col: [0.75, 0.76, 0.78] });
+    }
+    this._fbox(F, 0.05, W - 0.05, 0.02, 0.26, y + h - 0.24, y + h - 0.02, { col: [0.1, 0.1, 0.11] });
+    this._fbox(F, 0.22, W - 0.22, 0.08, 0.2, y + h - 0.02, y + h + 0.005, { col: [0.35, 1.5, 0.75] }, this.comLuz);
+  }
+
+  /** Bicicleta estática: rueda de inercia adelante, manubrio y sillín. */
+  _bicicleta(it) {
+    const F = marco(it);
+    const y = it.y;
+    const W = F.W;
+    const D = F.D;
+    const at = (u, w, yy) => {
+      const [x, z] = F.p(u, w);
+      return [x, y + yy, z];
+    };
+    const marcoCol = [[0.75, 0.1, 0.1], [0.16, 0.16, 0.18], [0.85, 0.86, 0.88]][(it.color ?? 0) % 3];
+    this._fbox(F, 0.04, W - 0.04, 0.08, 0.16, y, y + 0.05, { col: NEGRO });
+    this._fbox(F, 0.04, W - 0.04, D - 0.18, D - 0.1, y, y + 0.05, { col: NEGRO });
+    this._fbox(F, W / 2 - 0.04, W / 2 + 0.04, 0.12, D - 0.12, y + 0.05, y + 0.1, { col: marcoCol });
+    this._rod(at(W / 2 - 0.04, 0.32, 0.34), at(W / 2 + 0.04, 0.32, 0.34), 0.22, [0.2, 0.2, 0.22], 18);
+    this._rod(at(W / 2 - 0.05, 0.32, 0.34), at(W / 2 + 0.05, 0.32, 0.34), 0.05, ACERO, 10);
+    this._rod(at(W / 2, 0.42, 0.1), at(W / 2, 0.24, 1.02), 0.035, marcoCol);
+    this._fbox(F, 0.06, W - 0.06, 0.16, 0.24, y + 1.0, y + 1.05, { col: NEGRO });
+    this._fbox(F, W / 2 - 0.07, W / 2 + 0.07, 0.2, 0.26, y + 1.05, y + 1.12, { col: [0.3, 1.3, 1.5] }, this.comLuz);
+    this._rod(at(W / 2, 0.6, 0.1), at(W / 2, 0.82, 0.84), 0.035, marcoCol);
+    this._fbox(F, W / 2 - 0.12, W / 2 + 0.12, 0.72, 0.98, y + 0.84, y + 0.91, { col: NEGRO });
+    // Bielas y pedales.
+    this._rod(at(W / 2 - 0.12, 0.58, 0.36), at(W / 2 + 0.12, 0.58, 0.36), 0.02, ACERO);
+    for (const s of [-1, 1]) this._fbox(F, W / 2 + s * 0.16 - 0.05, W / 2 + s * 0.16 + 0.05, 0.52 + s * 0.08, 0.6 + s * 0.08, y + 0.27 + s * 0.08, y + 0.3 + s * 0.08, { col: NEGRO });
+  }
+
+  /** Banco de pecho: el cojín a lo largo, los parales en la cabecera y la barra cruzada con sus discos. */
+  _banco(it) {
+    const F = marco(it);
+    const y = it.y;
+    const W = F.W;
+    const D = F.D;
+    const at = (u, w, yy) => {
+      const [x, z] = F.p(u, w);
+      return [x, y + yy, z];
+    };
+    const um = W / 2;
+    // Patas y cojín (la cabecera hacia atrás, lejos del espejo).
+    for (const w of [0.3, D - 0.35]) this._fbox(F, um - 0.2, um + 0.2, w, w + 0.06, y, y + 0.4, { col: [0.18, 0.18, 0.2] });
+    this._fbox(F, um - 0.05, um + 0.05, 0.3, D - 0.3, y + 0.3, y + 0.38, { col: [0.18, 0.18, 0.2] });
+    this._fbox(F, um - 0.15, um + 0.15, 0.22, D - 0.22, y + 0.4, y + 0.48, { col: [0.62, 0.06, 0.06] });
+    // Parales con los ganchos.
+    for (const s of [-1, 1]) {
+      const u = um + s * 0.42;
+      this._fbox(F, u - 0.035, u + 0.035, D - 0.25, D - 0.18, y, y + 1.12, { col: [0.16, 0.16, 0.18] });
+      this._fbox(F, u - 0.06, u + 0.06, D - 0.3, D - 0.12, y, y + 0.04, { col: [0.16, 0.16, 0.18] });
+      this._fbox(F, u - 0.035, u + 0.035, D - 0.33, D - 0.25, y + 1.0, y + 1.04, { col: [0.16, 0.16, 0.18] });
+    }
+    // Barra con sus discos (de 20 y de 10).
+    const yb = 1.06;
+    this._rod(at(0.0, D - 0.3, yb), at(W, D - 0.3, yb), 0.016, CROMO);
+    for (const s of [-1, 1]) {
+      const u0 = s < 0 ? 0.12 : W - 0.12;
+      this._rod(at(u0 - s * 0.03, D - 0.3, yb), at(u0 + s * 0.03, D - 0.3, yb), 0.22, NEGRO, 20);
+      this._rod(at(u0 - s * 0.075, D - 0.3, yb), at(u0 - s * 0.035, D - 0.3, yb), 0.16, [0.12, 0.25, 0.6], 18);
+      this._rod(at(u0 - s * 0.1, D - 0.3, yb), at(u0 - s * 0.08, D - 0.3, yb), 0.03, CROMO);
+    }
+  }
+
+  /** Mancuernero de dos pisos contra el muro del espejo, con las mancuernas de menor a mayor. */
+  _mancuernero(it) {
+    const F = marco(it);
+    const y = it.y;
+    const W = F.W;
+    const D = F.D;
+    const at = (u, w, yy) => {
+      const [x, z] = F.p(u, w);
+      return [x, y + yy, z];
+    };
+    const fierro = [0.16, 0.16, 0.18];
+    for (const u of [0.04, W / 2 - 0.03, W - 0.1]) this._fbox(F, u, u + 0.06, 0.05, D - 0.05, y, y + 0.82, { col: fierro });
+    for (const [yy, w0, w1] of [[0.42, 0.05, D - 0.05], [0.78, 0.15, D - 0.05]]) {
+      this._fbox(F, 0.02, W - 0.02, w0, w0 + 0.04, yy - 0.03, yy, { col: fierro });
+      this._fbox(F, 0.02, W - 0.02, w1 - 0.04, w1, yy - 0.03, yy, { col: fierro });
+    }
+    const n = Math.max(4, Math.floor((W - 0.2) / 0.22));
+    for (let piso = 0; piso < 2; piso++) {
+      const yy = piso ? 0.83 : 0.47;
+      for (let k = 0; k < n; k++) {
+        const u = 0.14 + ((W - 0.28) * k) / (n - 1);
+        const t = (piso * n + k) / (2 * n - 1);
+        const rc = 0.035 + t * 0.045; // las de arriba, más grandes
+        const w0 = piso ? 0.22 : 0.12;
+        const w1 = D - 0.1;
+        this._rod(at(u, w0, yy), at(u, w1, yy), 0.016, CROMO);
+        this._rod(at(u, w0, yy), at(u, w0 + 0.05 + t * 0.03, yy), rc, NEGRO, 6);
+        this._rod(at(u, w1 - 0.05 - t * 0.03, yy), at(u, w1, yy), rc, NEGRO, 6);
+      }
+    }
+  }
+
+  /** Colchonetas en el piso (azules y negras), para los abdominales. */
+  _colchonetas(it) {
+    const n = Math.max(2, Math.floor((it.x1 - it.x0) / 0.62));
+    const w = (it.x1 - it.x0) / n;
+    for (let k = 0; k < n; k++) {
+      const x0 = it.x0 + k * w + 0.03;
+      this.com.caja(x0, x0 + w - 0.06, it.y, it.y + 0.03, it.z0, it.z1, { col: k % 2 ? [0.1, 0.1, 0.12] : [0.12, 0.3, 0.62], skip: 'y-' });
+    }
   }
 
   /** Rollos de manguera y de cable colgados de unos ganchos en el muro. */

@@ -148,6 +148,7 @@ export const HORARIOS = {
   papeleria: [7, 19],
   barberia: [9, 21],
   ferreteria: [7, 18],
+  gimnasio: [5, 22],
 };
 
 /** Fondo (m) que usa cada tema (lo de atrás de la casa queda macizo, como bodega). */
@@ -161,6 +162,7 @@ export const COMERCIO_TEMAS = {
   papeleria: { fondo: 6.2 },
   barberia: { fondo: 7.0 },
   ferreteria: { fondo: 8 },
+  gimnasio: { fondo: 9 },
 };
 
 /** Tema por tipo de aviso (segundo campo de facades.js SHOPS / LOCALES). */
@@ -192,6 +194,7 @@ export const PLANES_LOCAL = {
   remates: { tema: 'almacen', variante: 'moda' },
   deportes: { tema: 'almacen', variante: 'deportes' },
   gorras52: { tema: 'almacen', variante: 'deportes' },
+  gimnasio: { tema: 'gimnasio', variante: null },
 };
 
 /**
@@ -238,6 +241,12 @@ export const MENUS_COMERCIO = {
     { id: 'pegante', name: 'Pegante', desc: 'Pega hasta la suela del zapato', price: 10, cosa: true },
     { id: 'tornillos', name: 'Tornillos y chazos', desc: 'Al detal, por unidad', price: 5, cosa: true },
   ],
+  gimnasio: [
+    { id: 'entrada', name: 'Entrada del día', desc: 'Pesas y máquinas hasta que cierren', price: 15, cosa: true },
+    { id: 'agua', name: 'Agua fría', desc: 'De la nevera de la recepción', price: 8, heal: 8 },
+    { id: 'batido', name: 'Batido de proteína', desc: 'Con banano y avena', price: 25, heal: 20 },
+    { id: 'mensualidad', name: 'Mensualidad', desc: 'Con rumba aeróbica los martes y jueves', price: 120, cosa: true },
+  ],
   papeleria: [
     { id: 'minutos', name: 'Minutos a celular', desc: 'A cualquier operador', price: 5, cosa: true },
     { id: 'fotocopias', name: 'Fotocopias', desc: 'Blanco y negro, a doble cara', price: 3, cosa: true },
@@ -247,7 +256,7 @@ export const MENUS_COMERCIO = {
 };
 
 /** Rótulo de la tienda en la ventana de compra (main.js), por tema. */
-export const RUBROS = { tienda: 'Tienda de barrio', panaderia: 'Panadería', comidas: 'Comidas', almacen: 'Almacén de ropa', drogueria: 'Droguería', cacharreria: 'Cacharrería', papeleria: 'Papelería y minutos', barberia: 'Barbería', ferreteria: 'Ferretería' };
+export const RUBROS = { tienda: 'Tienda de barrio', panaderia: 'Panadería', comidas: 'Comidas', almacen: 'Almacén de ropa', drogueria: 'Droguería', cacharreria: 'Cacharrería', papeleria: 'Papelería y minutos', barberia: 'Barbería', ferreteria: 'Ferretería', gimnasio: 'Gimnasio' };
 
 /** ¿El interior `r` está abierto a la hora `h`? (los comercios por su horario; las discotecas de noche). */
 export function abiertoA(r, h) {
@@ -1462,6 +1471,65 @@ export const TEMAS_LOCAL = {
     deco(r, 'afiche', { tex: 'aficheCortes', x: muroO + L * 0.02, z: zt, y: r.y0 + Math.min(1.75, r.H - 0.9), w: 1.3, h: 0.65, dir: [L, 0] });
     deco(r, 'tv', { x: muroO + L * 0.32, z: Math.min(r.Z1 - 0.5, zt + 1.0), y: r.y0 + Math.min(2.3, r.H - 0.55), mira: [L * 0.8, -0.6] });
     deco(r, 'zocalo', { tex: 'baldosaPared', h: 1.2 });
+  },
+  /**
+   * Gimnasio de barrio (v3.12): la recepción al fondo del lado de la puerta
+   * con la nevera de las bebidas, el espejo largo en el muro lejos de la
+   * puerta con el mancuernero debajo, el banco de pecho con su barra en la
+   * mitad, las trotadoras y la bicicleta contra el fondo mirando a la calle,
+   * colchonetas cerca de la vitrina y el tablero de precios. Piso de caucho.
+   */
+  gimnasio(r, rng) {
+    const dc = (r.door.x0 + r.door.x1) / 2;
+    const L = dc <= 0 ? 1 : -1; // el espejo, en el muro lejos de la puerta
+    const muroL = L > 0 ? r.X1 : r.X0;
+    // Recepción al fondo, del lado de la puerta, con la nevera de las bebidas detrás.
+    const cw = Math.min(1.8, Math.max(1.2, (r.X1 - r.X0) * 0.22));
+    const cx0 = L > 0 ? r.X0 : r.X1 - cw;
+    const cz0 = r.Z0 + 1.3;
+    const cz1 = cz0 + 0.55;
+    caja(r, 'mostrador', cx0, cx0 + cw, cz0, cz1, r.y0, 1.0, { dir: [0, 1], encima: ['registradora'], kind: 'blanco' });
+    const nx0 = L > 0 ? cx0 + 0.05 : cx0 + cw - 0.75;
+    caja(r, 'nevera', nx0, nx0 + 0.7, r.Z0, r.Z0 + 0.62, r.y0, 1.85, { dir: [0, 1], prod: 'bebidas' });
+    const px = cx0 + cw / 2;
+    r.spots.mostrador.push(spot(r, px, cz1 + 0.5, r.y0, 0, -1));
+    r.spots.tendero.push(spot(r, px, cz0 - 0.32, r.y0, 0, 1, { instructor: true }));
+    r._libre.push({ x0: dc - CM.CAMINO, x1: dc + CM.CAMINO, z0: cz1, z1: r.Z1 });
+    r._libre.push({ x0: Math.min(px, dc) - CM.CAMINO, x1: Math.max(px, dc) + CM.CAMINO, z0: cz1, z1: cz1 + 1.0 });
+    const xm = L > 0 ? nx0 + 0.75 + 0.7 : nx0 - 0.05 - 0.7; // centro del tablero, junto a la nevera
+    deco(r, 'afiche', { tex: 'menuGimnasio', x: xm, z: r.Z0 + 0.02, y: r.y0 + Math.min(2.05, r.H - 0.5), w: 1.3, h: 0.65, dir: [0, 1] });
+    // Espejo de lado a lado en el muro lejos de la puerta, con el mancuernero debajo.
+    const ez0 = r.Z0 + 0.35;
+    const ez1 = r.Z1 - 0.45;
+    deco(r, 'espejo', { x: muroL - L * 0.02, z0: ez0, z1: ez1, y: r.y0 + 0.35, h: Math.min(1.85, r.H - 0.6), dir: [-L, 0] });
+    const mz0 = Math.max(r.Z0 + 0.5, (r.Z0 + r.Z1) / 2 - 1.0);
+    const [mx0, mx1] = contraMuro(r, L, 0.5, 0, 0);
+    const manc = libre(r, mx0, mx1, mz0, mz0 + 2.0) ? caja(r, 'mancuernero', mx0, mx1, mz0, mz0 + 2.0, r.y0, 0.85, { dir: [-L, 0] }) : null;
+    if (manc) r.spots.clientes.push(spot(r, muroL - L * 1.15, (manc.z0 + manc.z1) / 2 + 0.3, r.y0, L, 0, { rol: 'entrena', female: rng.chance(0.5) }));
+    // Trotadoras y bicicleta contra el fondo, mirando a la calle.
+    const fx0 = L > 0 ? cx0 + cw + 0.9 : r.X0 + 0.25;
+    const fx1 = L > 0 ? r.X1 - 0.25 : cx0 - 0.9;
+    let x = L > 0 ? fx1 : fx0;
+    const maquinas = [];
+    for (const [t, ancho, hondo, alto] of [['trotadora', 0.85, 1.8, 1.4], ['trotadora', 0.85, 1.8, 1.4], ['bicicleta', 0.6, 1.1, 1.2]]) {
+      const a = L > 0 ? x - ancho : x;
+      const b = a + ancho;
+      if (a < fx0 - 1e-6 || b > fx1 + 1e-6) break;
+      if (!libre(r, a, b, r.Z0 + 0.15, r.Z0 + 0.15 + hondo)) break;
+      maquinas.push(caja(r, t, a, b, r.Z0 + 0.15, r.Z0 + 0.15 + hondo, r.y0, alto, { dir: [0, 1], color: rng.int(0, 2) }));
+      x = L > 0 ? a - 0.35 : b + 0.35;
+    }
+    // Banco de pecho con su barra (de lado, entre el espejo y la recepción).
+    const bz = Math.min(r.Z1 - CM.ENTRADA - 0.95, (r.Z0 + r.Z1) / 2 + 0.6);
+    const bcx = muroL - L * 2.3;
+    const banco = libre(r, bcx - 0.75, bcx + 0.75, bz - 0.9, bz + 0.9) ? caja(r, 'banco', bcx - 0.75, bcx + 0.75, bz - 0.9, bz + 0.9, r.y0, 1.25, { dir: [L, 0] }) : null;
+    // (Sentado en la punta del banco, mirándose en el espejo entre serie y serie.)
+    if (banco) r.spots.clientes.push(spot(r, bcx + L * 0.45, bz, r.y0, L, 0, { rol: 'banco', sit: true, female: rng.chance(0.4) }));
+    // Colchonetas cerca de la vitrina, del lado del espejo (se camina encima).
+    const kx = L > 0 ? r.X1 - 2.4 : r.X0 + 0.4;
+    if (libre(r, kx, kx + 2.0, r.Z1 - CM.ENTRADA - 1.4, r.Z1 - 0.3)) deco(r, 'colchonetas', { x0: kx, x1: kx + 2.0, z0: r.Z1 - CM.ENTRADA - 1.3, z1: r.Z1 - 0.35, y: r.y0 });
+    deco(r, 'afiche', { tex: 'aficheGym', x: L > 0 ? (r.X1 + r.door.x1) / 2 : (r.X0 + r.door.x0) / 2, z: r.Z0 + 0.02, y: r.y0 + Math.min(2.2, r.H - 0.45), w: 1.4, h: 0.7, dir: [0, 1] });
+    deco(r, 'zocalo', { tex: 'baldosaPared', h: 0.12 });
   },
   /**
    * Ferretería: mostrador de madera con la vitrina de herramientas, la

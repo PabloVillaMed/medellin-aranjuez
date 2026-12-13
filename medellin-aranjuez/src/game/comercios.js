@@ -83,6 +83,14 @@ const PINTAS = {
   almacenModa: [{ torso: 'camiseta-negra', piernas: 'jean-negro', pies: 'tenis-blancos', cuello: 'cadena-plateada' }],
   barberia: [{ torso: 'camiseta-negra', piernas: 'jean-negro', pies: 'tenis-blancos', cuello: 'cadena-plateada' }, { torso: 'camiseta-blanca', piernas: 'jean-azul', pies: 'tenis-blancos', cabeza: 'gorra-curva-negra' }],
   ferreteria: [{ torso: 'camiseta-gris', piernas: 'jean-azul', pies: 'tenis-negros' }, { torso: 'camisa-cuadros', piernas: 'pantalon-dril', pies: 'tenis-negros' }],
+  gimnasio: [{ torso: 'camiseta-negra', piernas: 'sudadera-negra', pies: 'tenis-blancos' }, { torso: 'camiseta-roja', piernas: 'sudadera-gris', pies: 'tenis-negros' }],
+  // Los que entrenan (en el gimnasio también los clientes van de sudadera).
+  gimnasioCliente: [
+    { torso: 'camiseta-gris', piernas: 'sudadera-azul', pies: 'tenis-azules' },
+    { torso: 'camiseta-blanca', piernas: 'sudadera-negra', pies: 'tenis-blancos' },
+    { torso: 'camiseta-celeste', piernas: 'sudadera-gris', pies: 'tenis-rojos' },
+    { torso: 'camiseta-naranja', piernas: 'sudadera-negra', pies: 'tenis-negros' },
+  ],
 };
 
 /** Frases por tema (game/dialogueLines.js): saludo, gracias, la del cliente que conversa y la respuesta. */
@@ -90,6 +98,7 @@ const FRASES = {
   almacen: { saludo: 'vendedora' },
   barberia: { saludo: 'barbero', gracias: 'barbero_gracias', cliente: 'cliente_barberia', respuesta: 'barbero_charla' },
   ferreteria: { saludo: 'ferretero', cliente: 'cliente_ferreteria' },
+  gimnasio: { saludo: 'instructor', gracias: 'instructor_gracias', cliente: 'cliente_gimnasio', respuesta: 'instructor_charla' },
 };
 const frase = (tema, k, def) => FRASES[tema]?.[k] ?? def;
 
@@ -310,12 +319,12 @@ export class Comercios {
     const cupo = CLIENTES_POR_CALIDAD[this._calidad()] ?? 1;
     if (cupo > 0 && rng.chance(CLIENTES_PROB)) {
       const n = rng.int(1, cupo);
-      const orden = ['corte', 'compra', 'charla', 'espera', 'mesa', 'mira', 'barra'];
+      const orden = ['corte', 'entrena', 'banco', 'compra', 'charla', 'espera', 'mesa', 'mira', 'barra'];
       const spots = [...r.spots.clientes].sort((a, b) => orden.indexOf(a.rol) - orden.indexOf(b.rol));
       // (El que compra o la que espera primero; si no, cualquiera.)
       for (const s of spots.slice(0, n)) cola.push({ ...s, female: s.female ?? rng.chance(0.4) });
     }
-    const label = r.tema === 'almacen' ? 'Vendedora' : r.tema === 'barberia' ? 'Barbero' : r.tema === 'ferreteria' ? (femTendero ? 'Ferretera' : 'Ferretero') : femTendero ? 'Tendera' : 'Tendero';
+    const label = r.tema === 'almacen' ? 'Vendedora' : r.tema === 'barberia' ? 'Barbero' : r.tema === 'ferreteria' ? (femTendero ? 'Ferretera' : 'Ferretero') : r.tema === 'gimnasio' ? (femTendero ? 'Instructora' : 'Instructor') : femTendero ? 'Tendera' : 'Tendero';
     return { r, cola, peds: [], tendero: null, charla: null, rng, label, saludo: this.inside === r ? this.t + SALUDO_DEMORA : 0, charlaT: this.t + rng.range(4, 8), respT: 0 };
   }
 
@@ -350,11 +359,11 @@ export class Comercios {
     m._susto = 0;
     m.rig.setShadow(false);
     m.rig.setShadow = sinSombra;
-    const pintas = q.rol === 'tendero' ? PINTAS[r.tema === 'almacen' && (r.variante === 'moda' || r.variante === 'deportes') ? 'almacenModa' : r.tema] : null;
-    if (pintas) applyOutfit(m.rig, pintas[hash(r.id) % pintas.length]);
+    const pintas = q.rol === 'tendero' ? PINTAS[r.tema === 'almacen' && (r.variante === 'moda' || r.variante === 'deportes') ? 'almacenModa' : r.tema] : r.tema === 'gimnasio' ? PINTAS.gimnasioCliente : null;
+    if (pintas) applyOutfit(m.rig, pintas[(hash(r.id) + (q.rol === 'tendero' ? 0 : G.peds.length)) % pintas.length]);
     G.peds.push(m);
     if (q.rol === 'tendero') G.tendero = m;
-    else if ((q.rol === 'charla' || q.rol === 'corte') && !G.charla?.alive) G.charla = m;
+    else if ((q.rol === 'charla' || q.rol === 'corte' || q.rol === 'entrena' || q.rol === 'banco') && !G.charla?.alive) G.charla = m;
   }
 
   _soltarGente() {

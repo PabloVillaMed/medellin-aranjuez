@@ -501,6 +501,31 @@ spread('cliente_ferreteria', [
   'Véndame un bombillo y un toma doble, pues.',
 ], 6, PV);
 
+// v3.12: el gimnasio de la esquina del parque (también sin voz por ahora).
+spread('instructor', [
+  '¡Quiubo! Bienvenido, ¿viene a entrenar o a averiguar?',
+  'Siga, parce, que hoy toca pierna.',
+  'Bien pueda, ¿le explico cómo funciona la mensualidad?',
+  'Hágale, que el que madruga entrena sin fila.',
+], 6, PV);
+spread('instructor_gracias', [
+  '¡Eso! Hidrátese bien, pues.',
+  'Gracias, y no se me pierda, que la constancia es todo.',
+  'Listo. Mañana nos vemos a la misma hora.',
+], 6, PV);
+spread('cliente_gimnasio', [
+  'Profe, ¿cuántas series más le meto a esto?',
+  '¿Me ayuda con la barra en la última, que ya no puedo?',
+  'Uy, mañana no me voy a poder ni parar.',
+  '¿A qué horas es la rumba aeróbica, pues?',
+], 6, PV);
+spread('instructor_charla', [
+  'Tres más y descansa, ¡vamos que sí se puede!',
+  'Espalda derecha, sin afanes.',
+  'Tranquilo que yo le hago el spot.',
+  'Martes y jueves a las siete, venga que eso es muy bueno.',
+], 6, PV);
+
 export { LINES };
 
 /** Número de charlas distintas. */
