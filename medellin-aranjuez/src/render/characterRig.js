@@ -1647,6 +1647,23 @@ export class SkinnedRig {
     ik2(B.Bip01_R_UpperArm, B.Bip01_R_Forearm, B.Bip01_R_Hand, target, right.clone().add(new THREE.Vector3(0, -1, 0)), hit);
   }
 
+  /**
+   * Lleva una mano a un punto del mundo con la IK del brazo (side < 0: la
+   * izquierda), encima de la pose que dejó animate(): el parrillero que
+   * arrebata el bolso en la cinemática del raponazo (game/cineRaponazo.js).
+   */
+  reachTo(side, target, weight = 1) {
+    const B = this.bones;
+    const L = side < 0 ? 'L' : 'R';
+    const up = B[`Bip01_${L}_UpperArm`];
+    const fo = B[`Bip01_${L}_Forearm`];
+    const ha = B[`Bip01_${L}_Hand`];
+    if (!up || !fo || !ha || !(weight > 0)) return false;
+    this.root.updateMatrixWorld(true);
+    ik2(up, fo, ha, target, _v.set(0, -1, 0), clamp(weight, 0, 1));
+    return true;
+  }
+
   /** Manos al volante (o al manubrio de la moto sin puntos del modelo); `steer` (rad en las ruedas) gira el volante con las manos. */
   _driveArms(moto, w, steer = 0) {
     const B = this.bones;
