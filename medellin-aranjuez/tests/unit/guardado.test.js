@@ -187,4 +187,18 @@ describe('guardado de la partida', () => {
     expect(rescatePendiente(s, CHAPTERS)?.story.chapter).toBe('cap3');
     expect(recuperarRescate(s, CHAPTERS).story.chapter).toBe('cap3');
   });
+
+  it('si el rescate no cabe, guarda la partida y no pisa el respaldo', () => {
+    const s = memoria();
+    escribirPartida(s, partidaCap3(), '3.14.2', CHAPTERS);
+    const set = s.setItem;
+    s.setItem = (k, v) => {
+      if (k === RESCATE_KEY) throw new Error('QuotaExceededError');
+      set(k, v);
+    };
+    escribirPartida(s, { partida: 'nueva', money: 500, missions: [], stats: { playTime: 10 }, story: { chapter: 'cap1', step: 0 } }, '3.14.2', CHAPTERS);
+    expect(JSON.parse(s.getItem(SAVE_KEY)).partida).toBe('nueva');
+    expect(JSON.parse(s.getItem(RESPALDO_KEY)).partida).toBe('abc');
+    expect(rescatePendiente(s, CHAPTERS)?.story.chapter).toBe('cap3');
+  });
 });

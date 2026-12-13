@@ -163,17 +163,26 @@ export function escribirPartida(storage, data, build, chapters = []) {
   const respActual = leerJSON(storage, RESPALDO_KEY);
   if (esDeVersionNueva(actual, build) || esDeVersionNueva(respActual, build)) return false;
   const conMarca = { ...data, build };
-  try {
-    const previo = respaldoValido(respActual);
-    if (previo && previo.partida !== data.partida && vaMasAdelante(previo, data, chapters)) {
+  // Si el respaldo de otra partida va más adelante, primero pasa al rescate; si
+  // eso falla (almacenamiento lleno) se guarda la partida pero no se pisa el respaldo.
+  let respaldoLibre = true;
+  const previo = respaldoValido(respActual);
+  if (previo && previo.partida !== data.partida && vaMasAdelante(previo, data, chapters)) {
+    try {
       const rescate = respaldoValido(leerJSON(storage, RESCATE_KEY));
       storage.setItem(RESCATE_KEY, JSON.stringify(rescate ? juntarAvance(rescate, previo, chapters) : previo));
+    } catch {
+      respaldoLibre = false;
     }
+  }
+  try {
     storage.setItem(SAVE_KEY, JSON.stringify(conMarca));
-    storage.setItem(
-      RESPALDO_KEY,
-      JSON.stringify({ partida: data.partida, build, story: data.story, missions: data.missions, playTime: data.stats?.playTime ?? 0 }),
-    );
+    if (respaldoLibre) {
+      storage.setItem(
+        RESPALDO_KEY,
+        JSON.stringify({ partida: data.partida, build, story: data.story, missions: data.missions, playTime: data.stats?.playTime ?? 0 }),
+      );
+    }
   } catch {
     // Sin almacenamiento (modo privado lleno): se sigue jugando sin guardar.
   }
