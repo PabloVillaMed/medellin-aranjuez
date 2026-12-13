@@ -116,15 +116,16 @@ const smooth01 = (x) => {
 export const MOTO = {
   /**
    * Inclinación = atan(aLateral / g) × leanGain, con tope suave (tanh) en leanMax
-   * rad (~25°: punto medio entre la v3.5, que llegaba a 34° y estorbaba para ir
-   * centrado, y la v3.6, de 17°, que casi no se notaba). Como sale de la
+   * rad (~28°; la v3.5 llegaba a 34° y estorbaba para ir centrado, la v3.6, de
+   * 17°, casi no se notaba, y de la v3.7 a la v3.15 eran 25°: en la v3.16 un
+   * poco más, a pedido, y entra un poco más pronto). Como sale de la
    * aceleración lateral (rapidez × giro), crece con la velocidad y con el
    * manubrio. Entra y sale como un resorte críticamente amortiguado de
    * frecuencia leanRate (1/s: ~90 % en 3,9 / leanRate s ≈ 0,87 s), sin pasarse
    * ni ir y volver.
    */
-  leanGain: 0.75,
-  leanMax: 0.44,
+  leanGain: 0.85,
+  leanMax: 0.49,
   leanRate: 4.5,
   /** Detenida (por debajo de stopSpeed m/s) se recuesta stopLean rad hacia la izquierda, sobre el pie del piloto. */
   stopSpeed: 1.2,
@@ -441,6 +442,9 @@ function substep(v, input, dt, env) {
   const speedAbs = Math.abs(v.forwardSpeed);
   const steerLimit = steerLimitAt(sp, speedAbs);
   const feel = env.isPlayer && !sp.twoWheels ? CAR_FEEL : null;
+  // Sin el jugador encima, su mando del manubrio ya no cuenta (lo dibujado
+  // vuelve a seguir la rueda de la física: sim/manubrio.js).
+  if (!env.isPlayer) v.steerCmd = 0;
   if (sp.twoWheels && env.isPlayer) {
     // Moto del jugador (MOTO_STEER): el manubrio ya viene filtrado.
     v.steer = riderSteer(v, clamp(input.steer, -1, 1), speedAbs, dt) * Math.min(steerLimit, motoSteerLimit(sp, speedAbs));
