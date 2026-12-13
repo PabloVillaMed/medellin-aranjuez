@@ -300,7 +300,8 @@ mapaCanvas.addEventListener('pointermove', (e) => {
 const soltarDedo = (e) => {
   if (!dedos.has(e.pointerId)) return;
   dedos.delete(e.pointerId);
-  if (dedos.size < 2) pellizco = null;
+  // Si quedan dos o más dedos, el pellizco sigue desde los que quedan (sin saltos).
+  pellizco = dedos.size >= 2 ? medio() : null;
   if (arrastre > 6) saltarClic = true;
 };
 mapaCanvas.addEventListener('pointerup', soltarDedo);

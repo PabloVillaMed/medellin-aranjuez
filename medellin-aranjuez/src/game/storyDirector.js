@@ -351,6 +351,7 @@ export class StoryDirector {
     this.story = new StorySystem(CHAPTERS);
     this.offer = null;
     this.queue = [];
+    this._hinted = null;
     this.stopSpeaking();
   }
 
