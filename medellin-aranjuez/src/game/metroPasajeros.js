@@ -233,6 +233,9 @@ export class MetroPasajeros {
       if (!sigue) {
         // Se fue: los que no alcanzaron vuelven a esperar.
         for (const q of E.gente) if (q.estado === 'sube' || q.estado === 'puerta') this._esperar(q);
+        // (Si solo se movió un poco, un empujón, y sigue en su parada: al volver
+        // a quedar quieto se retoma la misma parada, sin otra bajada ni más espera.)
+        E.hecho = b && b.espera > 0 && v.driver !== 'player' ? { v, ultima: b.ultima, extra: E.bus.extra } : null;
         E.bus = null;
         return;
       }
@@ -245,6 +248,9 @@ export class MetroPasajeros {
       }
       return;
     }
+    // (La parada a medias se olvida cuando el bus ya arrancó de ella.)
+    const h = E.hecho;
+    if (h && !(h.v.bus?.espera > 0 && h.v.bus.ultima === h.ultima && this.game.world.vehicles.includes(h.v))) E.hecho = null;
     for (const v of this.game.world.vehicles) {
       const b = v.bus;
       if (!b || v.ruta?.variante !== 'metroplus' || !(b.espera > 0) || !b.ultima || !this._parado(v, M)) continue;
@@ -255,10 +261,12 @@ export class MetroPasajeros {
       const lado = l.t >= 0 ? 1 : -1;
       const puertas = puertasFrente(M, vs, lado);
       if (!puertas.length) continue;
-      E.bus = { v, lado, puertas, t: 0, extra: 0 };
-      this._abordar(E);
+      const previo = E.hecho?.v === v ? E.hecho : null;
+      E.hecho = null;
+      E.bus = { v, lado, puertas, t: 0, extra: previo?.extra ?? 0 };
+      this._abordar(E, !previo);
       // (Aunque llegue en el último cuadro de la parada: que alcancen a bajarse y a subirse.)
-      if (b.espera < 0.6) {
+      if (b.espera < 0.6 && E.bus.extra < PASAJEROS.aguante) {
         E.bus.extra += 0.6 - b.espera;
         b.espera = 0.6;
       }
@@ -274,11 +282,11 @@ export class MetroPasajeros {
     return Math.abs(l.t) <= 6 && Math.abs(l.s) <= 30;
   }
 
-  /** Se baja la gente (primero) y se sube la que esperaba, por la puerta más cercana. */
-  _abordar(E) {
+  /** Se baja la gente (primero, si `bajan`) y se sube la que esperaba, por la puerta más cercana. */
+  _abordar(E, bajan = true) {
     const B = E.bus;
     const P = B.puertas;
-    const n = this.rng.int(PASAJEROS.bajan[0], PASAJEROS.bajan[1]);
+    const n = bajan ? this.rng.int(PASAJEROS.bajan[0], PASAJEROS.bajan[1]) : 0;
     for (let i = 0; i < n; i++) {
       const d = P[i % P.length];
       const q = this._persona(E, d.s, d.tBus, 'baja');

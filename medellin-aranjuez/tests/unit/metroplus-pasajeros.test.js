@@ -211,6 +211,32 @@ describe('gente del Metroplús', () => {
     expect(mp.E.gente.filter((q) => q.estado === 'espera').length).toBe(n);
   });
 
+  it('un empujón en plena parada no repite la bajada ni la espera de más', () => {
+    const E = estaciones[1];
+    const { world, bus, game } = mundoFalso(E, 1);
+    const mp = new MetroPasajeros(game, 5);
+    const dt = 1 / 30;
+    for (let t = 0; t < 2; t += dt) mp.update(dt);
+    world.vehicles.push(bus);
+    bus.bus.espera = 0.01;
+    bus.bus.ultima = { x: E.x, z: E.z };
+    mp.update(dt);
+    expect(mp.E.bus).not.toBeNull();
+    const extra = mp.E.bus.extra;
+    const bajan = mp.E.gente.filter((q) => q.estado === 'baja').length;
+    expect(bajan).toBeGreaterThan(0);
+    // Un choque lo mueve un instante: se suspende la subida...
+    bus.state.forwardSpeed = 2;
+    mp.update(dt);
+    expect(mp.E.bus).toBeNull();
+    // ...y al frenar se retoma la misma parada: ni otra tanda bajando ni la espera desde cero.
+    bus.state.forwardSpeed = 0;
+    mp.update(dt);
+    expect(mp.E.bus).not.toBeNull();
+    expect(mp.E.bus.extra).toBeGreaterThanOrEqual(extra);
+    expect(mp.E.gente.filter((q) => q.estado === 'baja').length).toBeLessThanOrEqual(bajan);
+  });
+
   it('un susto suelta a la persona y se suelta todo al alejarse', () => {
     const E = estaciones[0];
     const { world, game } = mundoFalso(E, 1);
