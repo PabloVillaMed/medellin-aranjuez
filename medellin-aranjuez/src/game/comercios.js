@@ -81,7 +81,17 @@ const PINTAS = {
   papeleria: [{ torso: 'camisa-rosada', piernas: 'jean-claro', pies: 'tenis-blancos' }],
   almacen: [{ torso: 'camisa-blanca-larga', piernas: 'pantalon-dril', pies: 'alpargatas', cabeza: 'sombrero-aguadeno', hombro: 'poncho-blanco' }],
   almacenModa: [{ torso: 'camiseta-negra', piernas: 'jean-negro', pies: 'tenis-blancos', cuello: 'cadena-plateada' }],
+  barberia: [{ torso: 'camiseta-negra', piernas: 'jean-negro', pies: 'tenis-blancos', cuello: 'cadena-plateada' }, { torso: 'camiseta-blanca', piernas: 'jean-azul', pies: 'tenis-blancos', cabeza: 'gorra-curva-negra' }],
+  ferreteria: [{ torso: 'camiseta-gris', piernas: 'jean-azul', pies: 'tenis-negros' }, { torso: 'camisa-cuadros', piernas: 'pantalon-dril', pies: 'tenis-negros' }],
 };
+
+/** Frases por tema (game/dialogueLines.js): saludo, gracias, la del cliente que conversa y la respuesta. */
+const FRASES = {
+  almacen: { saludo: 'vendedora' },
+  barberia: { saludo: 'barbero', gracias: 'barbero_gracias', cliente: 'cliente_barberia', respuesta: 'barbero_charla' },
+  ferreteria: { saludo: 'ferretero', cliente: 'cliente_ferreteria' },
+};
+const frase = (tema, k, def) => FRASES[tema]?.[k] ?? def;
 
 const sinSombra = () => {};
 const hash = (s) => {
@@ -273,18 +283,18 @@ export class Comercios {
     const label = G.label;
     if (G.tendero?.alive && this.inside === r && G.saludo > 0 && this.t >= G.saludo) {
       G.saludo = 0;
-      if (dlg?.speak(G.tendero, r.tema === 'almacen' ? 'vendedora' : 'tendero', { label })) G.tendero.rig.play('wave', { fadeIn: 0.25 });
+      if (dlg?.speak(G.tendero, frase(r.tema, 'saludo', 'tendero'), { label })) G.tendero.rig.play('wave', { fadeIn: 0.25 });
     }
     // (La que conversa se guarda al crearla; solo si se murió se busca otra.)
-    if (G.charla && !G.charla.alive) G.charla = G.peds.find((m) => m.alive && m._rol === 'charla') ?? null;
+    if (G.charla && !G.charla.alive) G.charla = G.peds.find((m) => m.alive && (m._rol === 'charla' || m._rol === 'corte')) ?? null;
     const charla = G.charla;
     if (charla && G.tendero?.alive && this.t >= G.charlaT) {
       G.charlaT = this.t + G.rng.range(CHARLA_CADA[0], CHARLA_CADA[1]);
-      if (dlg?.speak(charla, 'clienta', { label: charla.look?.female ? 'Clienta' : 'Cliente' })) G.respT = this.t + RESPUESTA_DEMORA;
+      if (dlg?.speak(charla, frase(r.tema, 'cliente', 'clienta'), { label: charla.look?.female ? 'Clienta' : 'Cliente' })) G.respT = this.t + RESPUESTA_DEMORA;
     }
     if (G.respT > 0 && this.t >= G.respT) {
       G.respT = 0;
-      if (G.tendero?.alive) dlg?.speak(G.tendero, 'tendero_charla', { label });
+      if (G.tendero?.alive) dlg?.speak(G.tendero, frase(r.tema, 'respuesta', 'tendero_charla'), { label });
     }
     for (const m of G.peds) if (m._susto > 0) m._susto -= dt;
   }
@@ -294,17 +304,18 @@ export class Comercios {
     const rng = makeRng((hash(r.id) + this.visitas * 7919) >>> 0 || 1);
     const cola = [];
     const t = r.spots.tendero[0];
-    const femTendero = r.tema === 'almacen' ? true : hash(r.id) % 3 === 0;
+    // (En la barbería atiende el barbero.)
+    const femTendero = r.tema === 'almacen' ? true : r.tema === 'barberia' ? false : hash(r.id) % 3 === 0;
     if (t) cola.push({ ...t, rol: 'tendero', female: femTendero });
     const cupo = CLIENTES_POR_CALIDAD[this._calidad()] ?? 1;
     if (cupo > 0 && rng.chance(CLIENTES_PROB)) {
       const n = rng.int(1, cupo);
-      const orden = ['compra', 'charla', 'espera', 'mesa', 'mira', 'barra'];
+      const orden = ['corte', 'compra', 'charla', 'espera', 'mesa', 'mira', 'barra'];
       const spots = [...r.spots.clientes].sort((a, b) => orden.indexOf(a.rol) - orden.indexOf(b.rol));
       // (El que compra o la que espera primero; si no, cualquiera.)
       for (const s of spots.slice(0, n)) cola.push({ ...s, female: s.female ?? rng.chance(0.4) });
     }
-    const label = r.tema === 'almacen' ? 'Vendedora' : femTendero ? 'Tendera' : 'Tendero';
+    const label = r.tema === 'almacen' ? 'Vendedora' : r.tema === 'barberia' ? 'Barbero' : r.tema === 'ferreteria' ? (femTendero ? 'Ferretera' : 'Ferretero') : femTendero ? 'Tendera' : 'Tendero';
     return { r, cola, peds: [], tendero: null, charla: null, rng, label, saludo: this.inside === r ? this.t + SALUDO_DEMORA : 0, charlaT: this.t + rng.range(4, 8), respT: 0 };
   }
 
@@ -343,7 +354,7 @@ export class Comercios {
     if (pintas) applyOutfit(m.rig, pintas[hash(r.id) % pintas.length]);
     G.peds.push(m);
     if (q.rol === 'tendero') G.tendero = m;
-    else if (q.rol === 'charla' && !G.charla?.alive) G.charla = m;
+    else if ((q.rol === 'charla' || q.rol === 'corte') && !G.charla?.alive) G.charla = m;
   }
 
   _soltarGente() {
@@ -432,7 +443,7 @@ export class Comercios {
     const gastó = g.player.money < c.plata;
     const t = this.gente?.r === c.r ? this.gente.tendero : null;
     if (gastó && t?.alive) {
-      g.dialogue?.speak(t, 'tendero_gracias', { label: this.gente.label });
+      g.dialogue?.speak(t, frase(c.r.tema, 'gracias', 'tendero_gracias'), { label: this.gente.label });
       t.rig.play('nod', { fadeIn: 0.25 });
     }
   }

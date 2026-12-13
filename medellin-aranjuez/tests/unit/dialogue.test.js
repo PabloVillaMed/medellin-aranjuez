@@ -27,8 +27,9 @@ describe('líneas de diálogo', () => {
       for (const v of l.voices) expect(VOICES[v]).toBeDefined();
     }
     expect(LINES.length).toBeGreaterThanOrEqual(120);
-    // (340: con las 26 de la rumba de la 92, las 31 de las damas de compañía, las 44 de adentro de las discotecas y las 25 de los comercios.)
-    expect(LINES.length).toBeLessThanOrEqual(340);
+    // (360: con las 26 de la rumba de la 92, las 31 de las damas de compañía, las 44 de adentro de las discotecas y las 25 de los comercios,
+    // más las 23 de la barbería y la ferretería de la v3.10.)
+    expect(LINES.length).toBeLessThanOrEqual(360);
   });
 
   it('cada ventero tiene pregones y cada voz del barrio tiene de todo', () => {
