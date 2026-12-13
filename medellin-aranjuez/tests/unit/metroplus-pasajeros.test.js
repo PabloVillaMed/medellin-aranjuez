@@ -209,6 +209,8 @@ describe('gente del Metroplús', () => {
     expect(mp.E.bus).toBeNull();
     expect(mp.info().subieron).toBe(0);
     expect(mp.E.gente.filter((q) => q.estado === 'espera').length).toBe(n);
+    // (Los que iban del borde a la puerta vuelven a pararse en la plataforma, no en el hueco.)
+    for (const q of mp.E.gente) if (q.estado === 'espera') expect(Math.abs(q.t)).toBeLessThanOrEqual(PASAJEROS.zona[2] + 1e-6);
   });
 
   it('un empujón en plena parada no repite la bajada ni la espera de más', () => {
@@ -235,6 +237,27 @@ describe('gente del Metroplús', () => {
     expect(mp.E.bus).not.toBeNull();
     expect(mp.E.bus.extra).toBeGreaterThanOrEqual(extra);
     expect(mp.E.gente.filter((q) => q.estado === 'baja').length).toBeLessThanOrEqual(bajan);
+  });
+
+  it('si el bus arranca con alguien entre el borde y la puerta, esa persona vuelve a la plataforma', () => {
+    const E = estaciones[1];
+    const { world, bus, game } = mundoFalso(E, 1);
+    const mp = new MetroPasajeros(game, 5);
+    const dt = 1 / 30;
+    for (let t = 0; t < 2; t += dt) mp.update(dt);
+    world.vehicles.push(bus);
+    bus.bus.espera = 30;
+    bus.bus.ultima = { x: E.x, z: E.z };
+    let t = 0;
+    for (; t < 15 && !mp.E.gente.some((q) => q.estado === 'puerta'); t += dt) mp.update(dt);
+    const enHueco = mp.E.gente.filter((q) => q.estado === 'puerta');
+    expect(enHueco.length).toBeGreaterThan(0);
+    bus.state.forwardSpeed = 6;
+    for (let k = 0; k < 10; k += dt) mp.update(dt);
+    for (const q of enHueco) {
+      expect(q.estado).toBe('espera');
+      expect(Math.abs(q.t)).toBeLessThanOrEqual(PASAJEROS.zona[2] + 1e-6);
+    }
   });
 
   it('un susto suelta a la persona y se suelta todo al alejarse', () => {

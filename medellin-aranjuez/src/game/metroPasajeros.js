@@ -232,7 +232,7 @@ export class MetroPasajeros {
       const sigue = b && this.game.world.vehicles.includes(v) && b.espera > 0 && this._parado(v, M);
       if (!sigue) {
         // Se fue: los que no alcanzaron vuelven a esperar.
-        for (const q of E.gente) if (q.estado === 'sube' || q.estado === 'puerta') this._esperar(q);
+        for (const q of E.gente) if (q.estado === 'sube' || q.estado === 'puerta') this._volver(q);
         // (Si solo se movió un poco, un empujón, y sigue en su parada: al volver
         // a quedar quieto se retoma la misma parada, sin otra bajada ni más espera.)
         E.hecho = b && b.espera > 0 && v.driver !== 'player' ? { v, ultima: b.ultima, extra: E.bus.extra } : null;
@@ -309,6 +309,15 @@ export class MetroPasajeros {
       const off = this.rng.range(-0.5, 0.5);
       q.ruta = [{ s: d.s + off, t: d.t }, { s: d.s, t: d.tBus }];
     }
+  }
+
+  /** No alcanzó a subir: vuelve a esperar, y si quedó entre el borde y el bus, camina de vuelta a la plataforma. */
+  _volver(q) {
+    this._esperar(q);
+    const [s0, s1, tz] = PASAJEROS.zona;
+    if (Math.abs(q.t) <= tz && q.s >= s0 && q.s <= s1) return;
+    q.estado = 'llega';
+    q.ruta = [{ s: Math.min(s1, Math.max(s0, q.s)), t: Math.sign(q.t) * tz * 0.8 }];
   }
 
   _esperar(q) {
