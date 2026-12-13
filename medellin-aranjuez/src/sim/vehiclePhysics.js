@@ -442,6 +442,9 @@ function substep(v, input, dt, env) {
   const speedAbs = Math.abs(v.forwardSpeed);
   const steerLimit = steerLimitAt(sp, speedAbs);
   const feel = env.isPlayer && !sp.twoWheels ? CAR_FEEL : null;
+  // Sin el jugador encima, su mando del manubrio ya no cuenta (lo dibujado
+  // vuelve a seguir la rueda de la física: sim/manubrio.js).
+  if (!env.isPlayer) v.steerCmd = 0;
   if (sp.twoWheels && env.isPlayer) {
     // Moto del jugador (MOTO_STEER): el manubrio ya viene filtrado.
     v.steer = riderSteer(v, clamp(input.steer, -1, 1), speedAbs, dt) * Math.min(steerLimit, motoSteerLimit(sp, speedAbs));

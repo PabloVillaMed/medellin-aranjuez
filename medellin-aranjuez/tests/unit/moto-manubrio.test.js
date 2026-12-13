@@ -72,6 +72,18 @@ describe('manubrio: cuánto se ve girado', () => {
     expect(a).toBeGreaterThan(12 * DEG);
     expect(a).toBeGreaterThan(s.steer * 1.4); // se nota más que la rueda de la física
   });
+
+  it('al bajarse con el giro apretado, el manubrio vuelve con la rueda', () => {
+    const s = createVehicleState('moto', 0, 0, 0, () => 0, 'moto');
+    const env = { ...flat, isPlayer: true };
+    for (let i = 0; i < 90; i++) stepVehicle(s, { ...emptyDriveInput(), throttle: s.forwardSpeed < 8 ? 1 : 0 }, 1 / 60, env);
+    for (let i = 0; i < 30; i++) stepVehicle(s, { ...emptyDriveInput(), throttle: 0.3, steer: 1 }, 1 / 60, env);
+    expect(Math.abs(s.steerCmd)).toBeGreaterThan(0.5);
+    // Parqueada rodando hasta detenerse: ya sin el mando del jugador.
+    for (let i = 0; i < 120; i++) stepVehicle(s, { ...emptyDriveInput(), brake: 0.4 }, 1 / 60, flat);
+    expect(s.steerCmd).toBe(0);
+    expect(Math.abs(anguloManubrio(s))).toBeLessThan(2 * DEG);
+  });
 });
 
 describe('manubrio: todas las motos lo giran', () => {

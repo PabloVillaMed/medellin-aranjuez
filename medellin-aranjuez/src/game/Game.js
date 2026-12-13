@@ -1556,6 +1556,7 @@ export class Game {
     p.state.stamina = 100;
     v.driver = null;
     v.kind = 'parked';
+    s.steerCmd = 0; // el manubrio dibujado deja de seguir la tecla (sim/manubrio.js)
     p.vehicle = null;
     p.aiming = false;
     this.audio.setEngine(false);
