@@ -7,7 +7,7 @@ import '@fontsource/barlow-condensed/latin-400.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
-import { Game, loadSave, saveSettings } from './game/Game.js';
+import { Game, loadRescue, loadSave, recoverSave, saveSettings } from './game/Game.js';
 import { LINE_ICONS, ropaIconHtml, weaponIconHtml } from './ui/icons.js';
 import { creditsHtml } from './ui/credits.js';
 import { installTouchControls } from './ui/touchControls.js';
@@ -95,6 +95,14 @@ function refreshMenu() {
     const min = Math.floor((save.stats?.playTime ?? 0) / 60);
     $('continue-desc').textContent = `${save.missions?.length ?? 0}/3 misiones · $${(save.money ?? 0).toLocaleString('es-CO')} · ${min} min jugados`;
   }
+  // Avance que una versión vieja o una partida nueva iban a pisar: se ofrece recuperarlo.
+  const resc = loadRescue();
+  $('menu').querySelector('[data-action="recover"]').classList.toggle('hidden', !resc);
+  if (resc) {
+    const cap = { cap1: 'Capítulo 1', cap2: 'Capítulo 2', cap3: 'Capítulo 3' }[resc.story?.chapter] ?? 'Partida anterior';
+    const min = Math.floor((resc.playTime ?? 0) / 60);
+    $('recover-desc').textContent = `${cap} · ${resc.missions.length} misiones · ${min} min jugados`;
+  }
 }
 
 // Leyenda del lugar que muestra la cámara del menú.
@@ -177,6 +185,14 @@ document.body.addEventListener('click', (e) => {
     case 'continue':
       enterGame(loadSave());
       break;
+    case 'recover': {
+      const save = recoverSave();
+      if (!save) break;
+      enterGame(save);
+      // Se guarda de una vez para que el avance recuperado quede en la partida.
+      setTimeout(() => game.save(), 700);
+      break;
+    }
     case 'resume':
       game.resume();
       break;
@@ -184,7 +200,7 @@ document.body.addEventListener('click', (e) => {
       game.openMap();
       break;
     case 'save':
-      game.save();
+      if (game.save() === false) break;
       game.hud.toast('Partida guardada');
       btn.textContent = 'Guardado';
       setTimeout(() => (btn.textContent = 'Guardar partida'), 1200);

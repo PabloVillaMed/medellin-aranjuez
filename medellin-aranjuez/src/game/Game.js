@@ -68,6 +68,9 @@ import { Hud } from '../ui/hud.js';
 import { WeaponWheel } from '../ui/weaponWheel.js';
 import { buildWarmupSamples, pinPrograms, revealHidden } from '../render/warmupSamples.js';
 import { autoQuality, defaultQuality, gpuClass, probeGpuName, qualityStepDown } from '../web/platform.js';
+import { SAVE_KEY, escribirPartida, esDeVersionNueva, leerPartida, nuevaPartida, recuperarRescate, rescatePendiente } from './guardado.js';
+import { CHAPTERS } from './storyLines.js';
+import pkg from '../../package.json';
 
 // Tomas del menú principal (relativas al punto de interés, en metros; y sobre el suelo).
 const MENU_SHOTS = [
@@ -80,7 +83,6 @@ const MENU_SHOTS = [
 
 const SETTINGS_KEY = 'aranjuez.settings.v1';
 const UP = { x: 0, y: 1, z: 0 };
-const SAVE_KEY = 'aranjuez.save.v1';
 const GPU_TIP_KEY = 'aranjuez.aviso-gpu.v1';
 /** Aviso (una vez) cuando el navegador corre en la gráfica integrada: en los portátiles con dos, Windows suele darle la integrada a Chrome. */
 export const GPU_TIP = 'Tu navegador está usando la <b>gráfica integrada</b>. Si tu equipo también tiene NVIDIA o AMD, en Windows ve a <b>Configuración › Sistema › Pantalla › Gráficos</b>, elige tu navegador, ponlo en <b>Alto rendimiento</b> y vuelve a abrirlo.';
@@ -112,8 +114,17 @@ export function saveSettings(s) {
 }
 
 export function loadSave() {
-  const raw = safeStorage(() => localStorage.getItem(SAVE_KEY));
-  return raw ? safeStorage(() => JSON.parse(raw)) : null;
+  return safeStorage(() => leerPartida(localStorage, CHAPTERS));
+}
+
+/** Avance guardado aparte que "Continuar" no trae (o null): ver game/guardado.js. */
+export function loadRescue() {
+  return safeStorage(() => rescatePendiente(localStorage, CHAPTERS));
+}
+
+/** La partida con ese avance recuperado encima, lista para newGame. */
+export function recoverSave() {
+  return safeStorage(() => recuperarRescate(localStorage, CHAPTERS));
 }
 
 class Player {
@@ -227,6 +238,24 @@ export class Game {
    * partida y, cuando el navegador devuelve el contexto, se recarga el juego
    * (rearmar a mano miles de geometrías y texturas no vale el riesgo).
    */
+  /**
+   * Otra pestaña con una versión más nueva del juego guardó la partida: esta
+   * deja de guardar (no la regresa a la versión vieja) y pide recargar.
+   */
+  _watchOtherTabs() {
+    window.addEventListener?.('storage', (e) => {
+      if (e.key !== SAVE_KEY || !e.newValue) return;
+      const data = safeStorage(() => JSON.parse(e.newValue));
+      if (esDeVersionNueva(data, pkg.version)) this._blockSaves();
+    });
+  }
+
+  _blockSaves() {
+    if (this.savesBlocked) return;
+    this.savesBlocked = true;
+    this.hud?.toast?.('En otra pestaña está abierta una versión más nueva del juego: recarga esta para seguir sin perder el avance.', 10);
+  }
+
   _watchContext() {
     const c = this.canvas;
     c.addEventListener('webglcontextlost', (e) => {
@@ -372,6 +401,7 @@ export class Game {
       }
     };
     this._watchContext();
+    this._watchOtherTabs();
     this.raf = requestAnimationFrame(this._loop);
     this._exposeApi();
   }
@@ -580,6 +610,7 @@ export class Game {
   newGame(save = null) {
     const p = this.player;
     const sp = this.city.spawn;
+    this.partida = save?.partida ?? nuevaPartida();
     if (p.vehicle) this.exitVehicle(true);
     // Una misión que venía de la partida anterior (por ejemplo una persecución) se suelta sin aviso.
     if (this.missions.active) {
@@ -642,8 +673,10 @@ export class Game {
   }
 
   save() {
+    if (this.savesBlocked) return false;
     const p = this.player;
     const data = {
+      partida: this.partida ?? (this.partida = nuevaPartida()),
       money: p.money,
       health: p.health,
       armor: p.armor,
@@ -656,7 +689,9 @@ export class Game {
       story: this.storyDir.serialize(),
       ropa: serializeWardrobe(p.wardrobe),
     };
-    safeStorage(() => localStorage.setItem(SAVE_KEY, JSON.stringify(data)));
+    const ok = safeStorage(() => escribirPartida(localStorage, data, pkg.version, CHAPTERS), true);
+    if (!ok) this._blockSaves();
+    return ok;
   }
 
   setState(s) {
