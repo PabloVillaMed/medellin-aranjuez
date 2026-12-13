@@ -587,9 +587,11 @@ export const COMERCIO_CASILLAS = {
   ruana: [0, 2], poncho: [1, 2], cuadros: [2, 2], mezclilla: [3, 2], cortina: [4, 2], espejo: [5, 2], panela: [6, 2], cuero: [7, 2],
   canasta: [0, 3], cruz: [1, 3], fotocopiadora: [2, 3], horno: [3, 3], zapatos: [4, 3], tela: [5, 3], altar: [6, 3], tv: [7, 3],
   afiche: [0, 4, 2], aficheMinutos: [2, 4, 2], pisoMadera: [4, 4], calendario: [5, 4], baldosaBlanca: [6, 4], granito: [7, 4],
+  aficheFio: [0, 5, 2], aficheCortes: [2, 5, 2], aficheFerreteria: [4, 5, 2], menuBarberia: [6, 5, 2],
+  tableroHerramientas: [0, 6], cajoncitos: [1, 6], sacoCemento: [2, 6], huevos: [3, 6], cuaderno: [4, 6],
 };
 const AT_W = CASILLA * 8;
-const AT_H = CASILLA * 5;
+const AT_H = CASILLA * 7;
 
 /** Rectángulos UV [u0, v0, u1, v1] de las casillas (con margen contra el sangrado de los mipmaps). */
 export const COMERCIO_UV = (() => {
@@ -1045,6 +1047,194 @@ export function comerciosAtlas(menus = {}) {
       g.strokeStyle = 'rgba(60,60,60,0.4)';
       g.lineWidth = 2;
       g.strokeRect(0, 0, S, S);
+    });
+    // ---- v3.10: tienda, barbería y ferretería.
+    cell('aficheFio', (w, h) => {
+      fill('#ffffff', 0, 0, w, h);
+      g.strokeStyle = '#c62828';
+      g.lineWidth = 10;
+      g.strokeRect(10, 10, w - 20, h - 20);
+      texto(g, 'HOY NO FÍO, MAÑANA SÍ', w / 2, h * 0.4, w - 60, 54, 'bold', '#c62828');
+      texto(g, 'Gracias por su comprensión', w / 2, h * 0.72, w - 60, 30, 'italic bold', '#333');
+      noise(g, w, h, rng, 1500, 0.04);
+    });
+    cell('aficheCortes', (w, h) => {
+      fill('#141414', 0, 0, w, h);
+      texto(g, 'ESTILOS', w / 2, 30, w - 40, 30, 'bold', '#e0b84a');
+      // Seis cabezas con su corte (siluetas sin caras).
+      const cortes = ['DEGRADADO', 'CLÁSICO', 'MOHICANO', 'RAPADO', 'CRESTA', 'CON DISEÑO'];
+      for (let k = 0; k < 6; k++) {
+        const cx = (w / 6) * (k + 0.5);
+        const cy = h * 0.52;
+        g.fillStyle = '#c9a27e';
+        g.beginPath();
+        g.ellipse(cx, cy + 10, 26, 34, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillRect(cx - 12, cy + 38, 24, 30);
+        g.fillStyle = '#1d1a17';
+        g.beginPath();
+        if (k === 2 || k === 4) {
+          g.ellipse(cx, cy - 22, k === 2 ? 7 : 12, 16, 0, 0, Math.PI * 2);
+        } else if (k === 3) {
+          g.ellipse(cx, cy - 6, 27, 22, 0, Math.PI, 0);
+          g.globalAlpha = 0.45;
+        } else {
+          g.ellipse(cx, cy - 8, 28, k === 1 ? 28 : 22, 0, Math.PI, 0);
+        }
+        g.fill();
+        g.globalAlpha = 1;
+        if (k === 0 || k === 5) {
+          const gr = g.createLinearGradient(0, cy - 4, 0, cy + 14);
+          gr.addColorStop(0, 'rgba(29,26,23,0.9)');
+          gr.addColorStop(1, 'rgba(29,26,23,0)');
+          g.fillStyle = gr;
+          g.fillRect(cx - 27, cy - 4, 54, 18);
+        }
+        if (k === 5) {
+          g.strokeStyle = '#c9a27e';
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(cx - 20, cy - 12);
+          g.lineTo(cx - 6, cy - 20);
+          g.lineTo(cx + 4, cy - 10);
+          g.stroke();
+        }
+        texto(g, cortes[k], cx, h - 22, w / 6 - 8, 15, 'bold', '#ffffff');
+      }
+    });
+    cell('aficheFerreteria', (w, h) => {
+      fill('#f2c200', 0, 0, w, h);
+      g.fillStyle = '#1a1a1a';
+      for (let x = -40; x < w; x += 40) {
+        g.beginPath();
+        g.moveTo(x, h);
+        g.lineTo(x + 20, h);
+        g.lineTo(x + 38, h - 18);
+        g.lineTo(x + 18, h - 18);
+        g.fill();
+      }
+      texto(g, 'FERRETERÍA', w / 2, h * 0.34, w - 50, 66, 'bold', '#1a1a1a');
+      texto(g, 'PINTURAS · ELÉCTRICOS · PLOMERÍA · CERRAJERÍA', w / 2, h * 0.64, w - 50, 26, 'bold', '#1a1a1a');
+    });
+    cell('menuBarberia', (w, h) => menuTablero(g, w, h, rng, { fondo: '#1b1b1d', titulo: 'BARBERÍA · PRECIOS', items: menus.menuBarberia ?? [], tinta: '#f2f2f2', acento: '#e0b84a' }));
+    // Tablero perforado con las herramientas colgadas.
+    cell('tableroHerramientas', () => {
+      fill('#c49a63');
+      for (let y = 12; y < S; y += 18) for (let x = 12; x < S; x += 18) fill('rgba(60,40,20,0.55)', x - 2, y - 2, 4, 4);
+      const herr = (x, y, ang, fn) => {
+        g.save();
+        g.translate(x, y);
+        g.rotate(ang);
+        fn();
+        g.restore();
+      };
+      // Martillo, serrucho, destornilladores, alicate, llaves y metro.
+      herr(50, 70, 0.1, () => {
+        fill('#8b5a2b', -5, 0, 10, 80);
+        fill('#555b63', -22, -10, 44, 16);
+      });
+      herr(130, 60, -0.05, () => {
+        fill('#2e3a87', -10, 0, 20, 30);
+        g.fillStyle = '#c0c6cc';
+        g.beginPath();
+        g.moveTo(-10, 30);
+        g.lineTo(10, 30);
+        g.lineTo(4, 120);
+        g.lineTo(-10, 120);
+        g.fill();
+      });
+      for (let k = 0; k < 4; k++) {
+        herr(185 + k * 16, 40, 0, () => {
+          fill(['#d32f2f', '#f9a825', '#1565c0', '#2e7d32'][k], -4, 0, 8, 30);
+          fill('#b0b6bc', -1.5, 30, 3, 40 - k * 4);
+        });
+      }
+      herr(60, 170, 0.3, () => {
+        fill('#c62828', -9, 0, 7, 46);
+        fill('#c62828', 2, 0, 7, 46);
+        fill('#5f6670', -7, -24, 14, 26);
+      });
+      for (let k = 0; k < 5; k++) herr(120 + k * 22, 150, 0, () => fill('#a7adb3', -3, 0, 6, 46 + k * 10));
+      herr(210, 200, 0, () => {
+        g.fillStyle = '#f9c80e';
+        g.beginPath();
+        g.arc(0, 0, 22, 0, Math.PI * 2);
+        g.fill();
+        fill('#222', -6, -6, 12, 12);
+      });
+    });
+    cell('cajoncitos', () => {
+      fill('#6b4a2e');
+      const n = 4;
+      const m = 5;
+      const cw = S / n;
+      const ch = S / m;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < m; j++) {
+          const x = i * cw;
+          const y = j * ch;
+          fill(`hsl(${rng.range(200, 215)},10%,${rng.range(55, 65)}%)`, x + 5, y + 5, cw - 10, ch - 10);
+          fill('#f6f1e2', x + cw * 0.2, y + 10, cw * 0.6, 14);
+          fill('#2b2b2b', x + cw * 0.3, y + 15, cw * 0.4, 3);
+          fill('#d9d9d9', x + cw * 0.38, y + ch - 20, cw * 0.24, 7);
+        }
+    });
+    // Bulto de cemento gris de papel (sin marca).
+    cell('sacoCemento', () => {
+      fill('#cfc8bb');
+      noise(g, S, S, rng, 3000, 0.06, 2);
+      fill('#5c6f86', 0, S * 0.28, S, S * 0.34);
+      texto(g, 'CEMENTO', S / 2, S * 0.4, S - 30, 44, 'bold', '#ffffff');
+      texto(g, 'GRIS · 50 kg', S / 2, S * 0.54, S - 30, 24, 'bold', '#f2e7c9');
+      g.strokeStyle = 'rgba(60,50,40,0.35)';
+      g.lineWidth = 3;
+      g.strokeRect(5, 5, S - 10, S - 10);
+    });
+    cell('huevos', () => {
+      fill('#b8a184');
+      const n = 5;
+      const t = S / n;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++) {
+          const cx = t * (i + 0.5);
+          const cy = t * (j + 0.5);
+          g.fillStyle = 'rgba(70,55,35,0.4)';
+          g.beginPath();
+          g.arc(cx, cy, t * 0.46, 0, Math.PI * 2);
+          g.fill();
+          if (rng.chance(0.88)) {
+            const gr = g.createRadialGradient(cx - 6, cy - 6, 2, cx, cy, t * 0.4);
+            gr.addColorStop(0, '#fff3e0');
+            gr.addColorStop(1, rng.chance(0.7) ? '#e2b98c' : '#f4ece0');
+            g.fillStyle = gr;
+            g.beginPath();
+            g.arc(cx, cy, t * 0.38, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+    });
+    // Cuaderno de las cuentas (el de los fiados), abierto.
+    cell('cuaderno', () => {
+      fill('#fbfaf4');
+      g.strokeStyle = 'rgba(80,120,200,0.45)';
+      g.lineWidth = 1;
+      for (let y = 30; y < S; y += 14) {
+        g.beginPath();
+        g.moveTo(0, y);
+        g.lineTo(S, y);
+        g.stroke();
+      }
+      fill('rgba(0,0,0,0.25)', S / 2 - 1, 0, 2, S);
+      g.fillStyle = '#1c2b6b';
+      g.font = 'italic 12px "Segoe UI", Arial, sans-serif';
+      g.textAlign = 'left';
+      g.textBaseline = 'alphabetic';
+      const nombres = ['Doña Gloria', 'El de la moto', 'Marleny', 'Don Iván', 'La del 2do', 'Jhon', 'Sorayita', 'Don Rubén', 'Yesenia'];
+      for (let k = 0; k < 16; k++) {
+        const x = k % 2 ? S / 2 + 6 : 6;
+        const y = 42 + (k >> 1) * 28;
+        g.fillText(`${rng.pick(nombres)} $${Math.round(rng.range(2, 40)) * 500}`, x, y);
+      }
     });
     const t = toTexture(c, { repeat: false });
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;

@@ -463,6 +463,43 @@ spread('vendedora_espejo', [
   'Uy, ese le queda pintado, se lo digo yo.',
   'Ese color le luce, mijo.',
 ], 6);
+// v3.10: la barbería y la ferretería (aún sin voz: solo subtítulos).
+const PV = { pendingVoice: true };
+spread('barbero', [
+  '¿Qué más, mi llave? Siéntese que ya lo atiendo.',
+  'Quiubo, parce. ¿Qué nos vamos a hacer hoy?',
+  'Bien pueda, que ya casi termino con el muchacho.',
+  '¿Lo mismo de la otra vez o le cambiamos el estilo?',
+], 6, PV);
+spread('barbero_gracias', [
+  'Quedó una chimba, parce. Vuelva en quince días.',
+  'Gracias, mi llave. Ya sabe dónde estamos.',
+  'Listo, quedó como nuevo. Pa servirle.',
+], 6, PV);
+spread('cliente_barberia', [
+  'Bajito a los lados, pero no tanto arriba, ¿sí?',
+  'Hágame la línea, pues, pero que no se note mucho.',
+  'Parce, ¿y el partido del domingo qué?',
+  'Déjeme la barba así, que me la estoy dejando crecer.',
+], 6, PV);
+spread('barbero_charla', [
+  'Tranquilo, que le va a quedar bien bacano.',
+  'Ese partido fue un robo, hermano.',
+  'Quieto un momentico que le voy a pasar la cuchilla.',
+  'Hágale pues, como usted diga.',
+], 6, PV);
+spread('ferretero', [
+  'A la orden, vecino. ¿Qué está buscando?',
+  '¿Qué se le dañó, pues? Cuénteme a ver.',
+  'Siga, que aquí tenemos de todo un poquito.',
+  '¿Qué le vendo? Tornillos, pintura, lo que necesite.',
+], 6, PV);
+spread('cliente_ferreteria', [
+  '¿Tiene chazos de los de media?',
+  'Necesito un galón de vinilo blanco, pero del bueno.',
+  'Se me está goteando la llave del lavadero, ¿qué le echo?',
+  'Véndame un bombillo y un toma doble, pues.',
+], 6, PV);
 
 export { LINES };
 

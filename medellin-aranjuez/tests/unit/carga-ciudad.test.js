@@ -151,27 +151,31 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // borde que toman su forma real) y colisión; lugares y metro siguen iguales.
 // Las casas viejas que quedaban sobre el andén de una manzana que tomó su
 // forma real se tumban (17 en la semilla 4, contando las de la franja oriental).
+// Barberías y ferreterías (v3.10, sim/interiors.js): dos temas más de locales
+// a los que se entra y más cupo de genéricos (34 en la semilla 4): cada local
+// tumba o recorta su edificio y pone su cascarón, así que cambian edificios,
+// utilería y colisión; motos, manzanas, lugares y metro siguen iguales.
 const EXPECTED = {
   4: {
-    all: '7973bdeee01c1b82',
-    counts: [20405, 26128, 316],
-    buildings: '04b39ca1fb91ed8d',
-    props: '4fb04970ae307630',
+    all: 'c97e0acc4677c7ac',
+    counts: [20400, 26132, 316],
+    buildings: 'b0626d71d91ec691',
+    props: '6148ca6ad54449fc',
     parkedVehicles: '20d4ee478c9b0f02',
     blocks: '0253e50735103cd2',
     pois: '9128ba9dab3b48ab',
-    collision: '0afbc18b32c7194d',
+    collision: 'b1be4833638255d1',
     metro: '8ef5eeef08119bb0',
   },
   7: {
-    all: '6afadbc577a2d68b',
-    counts: [20394, 26659, 323],
-    buildings: 'ded25c62fa540abd',
-    props: '90742a1e99ca5219',
+    all: '151a9f95f2f9655f',
+    counts: [20388, 26592, 323],
+    buildings: 'd34ccd01d0998ca6',
+    props: '1656e2075e0c9358',
     parkedVehicles: '8e9b7d531c47bcd5',
     blocks: '0253e50735103cd2',
     pois: '8fe2228e1e02b2da',
-    collision: 'f36fd6f1ec869261',
+    collision: '0063912135408fb9',
     metro: '8ef5eeef08119bb0',
   },
 };

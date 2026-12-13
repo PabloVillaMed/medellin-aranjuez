@@ -197,6 +197,11 @@ const CATS = {
   tendero_gracias: { pri: 3, radius: 12, ref: 3, vol: 1 },
   vendedora: { pri: 2, radius: 12, ref: 3, vol: 1 },
   clienta: { pri: 2, radius: 10, ref: 3, vol: 0.9 },
+  // La barbería y la ferretería (v3.10).
+  barbero: { pri: 2, radius: 12, ref: 3, vol: 1 },
+  barbero_gracias: { pri: 3, radius: 12, ref: 3, vol: 1 },
+  ferretero: { pri: 2, radius: 12, ref: 3, vol: 1 },
+  cliente: { pri: 2, radius: 10, ref: 3, vol: 0.9 },
 };
 const catInfo = (cat) => CATS[cat] ?? CATS[cat.split('_')[0]] ?? CATS.charla;
 

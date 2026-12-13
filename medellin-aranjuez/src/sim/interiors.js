@@ -108,11 +108,12 @@ export function localAbierto(h) {
 /**
  * Locales del día a día a los que se entra (v3.8): tiendas de barrio,
  * panaderías, droguerías, cacharrerías, papelerías, comidas y almacenes de
- * ropa. Usan la huella propia del edificio (TAMANOS.local) y abren de día.
+ * ropa; desde la v3.10 también barberías y ferreterías. Usan la huella
+ * propia del edificio (TAMANOS.local) y abren de día.
  */
 export const COMERCIO = {
   /** Locales genéricos (avisos de facades.js SHOPS) que se vuelven accesibles, por tema; la suma es el total. */
-  CUPOS: { tienda: 6, panaderia: 3, drogueria: 2, cacharreria: 1, papeleria: 2 },
+  CUPOS: { tienda: 9, panaderia: 5, drogueria: 2, cacharreria: 1, ferreteria: 2, barberia: 3, papeleria: 2 },
   /** Calles donde se escogen los genéricos (las comerciales de cityLayout.js). */
   CALLES: ['Calle 92', 'Carrera 51', 'Carrera 52'],
   /** Distancia mínima (m) entre dos locales accesibles (genéricos con cualquiera). */
@@ -145,6 +146,8 @@ export const HORARIOS = {
   drogueria: [7, 21],
   cacharreria: [8, 19],
   papeleria: [7, 19],
+  barberia: [9, 21],
+  ferreteria: [7, 18],
 };
 
 /** Fondo (m) que usa cada tema (lo de atrás de la casa queda macizo, como bodega). */
@@ -156,10 +159,26 @@ export const COMERCIO_TEMAS = {
   drogueria: { fondo: 6.2 },
   cacharreria: { fondo: 8 },
   papeleria: { fondo: 6.2 },
+  barberia: { fondo: 7.0 },
+  ferreteria: { fondo: 8 },
 };
 
 /** Tema por tipo de aviso (segundo campo de facades.js SHOPS / LOCALES). */
-export const TEMA_POR_TIPO = { tienda: 'tienda', panaderia: 'panaderia', drogueria: 'drogueria', ferreteria: 'cacharreria', papeleria: 'papeleria', cafeteria: 'comidas', heladeria: 'comidas', ropa: 'almacen' };
+export const TEMA_POR_TIPO = { tienda: 'tienda', panaderia: 'panaderia', drogueria: 'drogueria', ferreteria: 'cacharreria', papeleria: 'papeleria', cafeteria: 'comidas', heladeria: 'comidas', ropa: 'almacen', peluqueria: 'barberia' };
+
+/**
+ * Tema de un aviso genérico por su tipo y su nombre: los avisos de tipo
+ * 'ferreteria' son tres negocios distintos (la ferretería, la cacharrería y
+ * la remontadora de zapatos, que se queda con su vitrina: null).
+ */
+export function temaAviso(kind, name = '') {
+  if (kind === 'ferreteria' && name) {
+    if (/Ferreter/i.test(name)) return 'ferreteria';
+    if (/Cacharrer/i.test(name)) return 'cacharreria';
+    return null;
+  }
+  return TEMA_POR_TIPO[kind] ?? null;
+}
 
 /** Locales con nombre de cityLayout.js LOCAL_SPOTS que se abren (id -> tema y variante). */
 export const PLANES_LOCAL = {
@@ -207,6 +226,18 @@ export const MENUS_COMERCIO = {
     { id: 'balde', name: 'Balde plástico', desc: 'Del rojo, el que no se rompe', price: 20, cosa: true },
     { id: 'pito', name: 'Pito de árbitro', desc: 'Pa el picadito de la cancha', price: 8, cosa: true },
   ],
+  barberia: [
+    { id: 'corte', name: 'Corte clásico', desc: 'Con máquina y tijera', price: 40, cosa: true },
+    { id: 'degradado', name: 'Corte degradado', desc: 'Bajito a los lados, como está de moda', price: 50, cosa: true },
+    { id: 'barba', name: 'Arreglo de barba', desc: 'Con navaja y toalla caliente', price: 25, cosa: true },
+    { id: 'cejas', name: 'Cejas y diseño', desc: 'La rayita en la ceja', price: 10, cosa: true },
+  ],
+  ferreteria: [
+    { id: 'candado', name: 'Candado', desc: 'Pa la reja de la casa', price: 30, cosa: true },
+    { id: 'bombillo', name: 'Bombillo LED', desc: 'El que gasta poquito', price: 15, cosa: true },
+    { id: 'pegante', name: 'Pegante', desc: 'Pega hasta la suela del zapato', price: 10, cosa: true },
+    { id: 'tornillos', name: 'Tornillos y chazos', desc: 'Al detal, por unidad', price: 5, cosa: true },
+  ],
   papeleria: [
     { id: 'minutos', name: 'Minutos a celular', desc: 'A cualquier operador', price: 5, cosa: true },
     { id: 'fotocopias', name: 'Fotocopias', desc: 'Blanco y negro, a doble cara', price: 3, cosa: true },
@@ -216,7 +247,7 @@ export const MENUS_COMERCIO = {
 };
 
 /** Rótulo de la tienda en la ventana de compra (main.js), por tema. */
-export const RUBROS = { tienda: 'Tienda de barrio', panaderia: 'Panadería', comidas: 'Comidas', almacen: 'Almacén de ropa', drogueria: 'Droguería', cacharreria: 'Cacharrería', papeleria: 'Papelería y minutos' };
+export const RUBROS = { tienda: 'Tienda de barrio', panaderia: 'Panadería', comidas: 'Comidas', almacen: 'Almacén de ropa', drogueria: 'Droguería', cacharreria: 'Cacharrería', papeleria: 'Papelería y minutos', barberia: 'Barbería', ferreteria: 'Ferretería' };
 
 /** ¿El interior `r` está abierto a la hora `h`? (los comercios por su horario; las discotecas de noche). */
 export function abiertoA(r, h) {
@@ -239,11 +270,11 @@ export function puntoCompra(r, x, z) {
   return null;
 }
 
-/** Plan de un comercio: tema, variante y tamaño 'local' (null si el tipo no tiene interior). */
-export function planComercio(id, kind) {
+/** Plan de un comercio: tema, variante y tamaño 'local' (null si el tipo no tiene interior). `name`: el del aviso (ver temaAviso). */
+export function planComercio(id, kind, name = '') {
   const p = PLANES_LOCAL[id];
   if (p) return { ...p, tam: 'local' };
-  const tema = TEMA_POR_TIPO[kind];
+  const tema = temaAviso(kind, name);
   return tema ? { tema, variante: null, tam: 'local' } : null;
 }
 
@@ -1171,10 +1202,17 @@ function contraMuros(r, m, a, l, lados = [-m.s, m.s]) {
 }
 
 export const TEMAS_LOCAL = {
-  /** Tienda de barrio: mostrador con vitrina de dulces y balanza, víveres hasta el techo, nevera de gaseosas, bultos, plátanos, canastas, dominó, altar y televisor. */
+  /**
+   * Tienda de barrio: mostrador con vitrina de dulces, balanza, cubeta de
+   * huevos y el cuaderno de los fiados (en unas, con reja de varilla y
+   * ventanilla), víveres hasta el techo, nevera de gaseosas, congelador de
+   * helados, bultos, plátanos, canastas, dominó, altar, televisor, el
+   * calendario y el aviso de "hoy no se fía".
+   */
   tienda(r, rng) {
-    const m = mostradorAlFrente(r, { cliente: 3.0, frente: 'vitrina-dulces', encima: ['balanza', 'frascos', 'registradora'] });
+    const m = mostradorAlFrente(r, { cliente: 3.0, frente: 'vitrina-dulces', encima: ['balanza', 'frascos', 'huevos', 'registradora', 'cuaderno'] });
     poner(r, 'nevera', contraMuros(r, m, 0.72, 0.72), r.y0, 1.95);
+    poner(r, 'congelador', contraMuros(r, m, 0.66, 1.0), r.y0, 0.88);
     poner(r, 'canastas', contraMuros(r, m, 0.46, 0.36), r.y0, 1.2, { n: rng.int(3, 4) });
     poner(r, 'bultos', [[m.mx1 - 1.0, m.mx1 - 0.1, m.cz1 + 0.04, m.cz1 + 0.55], [m.mx0 + 0.1, m.mx0 + 1.0, m.cz1 + 0.04, m.cz1 + 0.55], ...contraMuros(r, m, 0.55, 0.9)], r.y0, 0.6);
     mesaClientes(r, m, rng, { domino: true });
@@ -1185,11 +1223,18 @@ export const TEMAS_LOCAL = {
     deco(r, 'altar', { x: m.s > 0 ? r.X1 - 0.5 : r.X0 + 0.5, z: r.Z0 + CM.ESTANTE + 0.02, y: r.y0 + Math.min(2.45, r.H - 0.5) });
     deco(r, 'tv', { x: m.s > 0 ? r.X0 + 0.32 : r.X1 - 0.32, z: m.cz1 - 0.1, y: r.y0 + Math.min(2.15, r.H - 0.65), mira: [m.s * 0.7, 0.7] });
     deco(r, 'afiche', { tex: 'afiche', x: m.px, z: r.Z0 + 0.03, y: r.y0 + Math.min(2.45, r.H - 0.45), w: 0.9, h: 0.4, dir: [0, 1] });
+    // "Hoy no se fía, mañana sí" al lado del otro aviso, y el calendario en el muro del paso.
+    const fx = m.px + (m.px + 1.55 < r.X1 - 0.1 ? 1.1 : -1.1);
+    if (fx - 0.45 > r.X0 + 0.05 && fx + 0.45 < r.X1 - 0.05) deco(r, 'afiche', { tex: 'aficheFio', x: fx, z: r.Z0 + 0.03, y: r.y0 + Math.min(2.45, r.H - 0.45), w: 0.9, h: 0.45, dir: [0, 1] });
+    const zc = paredLibre(r, m.s, 0.5, m.cz1 + 0.2, r.Z1 - 0.4, r.y0 + 1.45);
+    if (zc !== null) deco(r, 'afiche', { tex: 'calendario', x: m.s > 0 ? r.X1 - 0.02 : r.X0 + 0.02, z: zc, y: r.y0 + 1.75, w: 0.4, h: 0.52, dir: [-m.s, 0] });
+    // Reja de varilla con ventanilla sobre el mostrador (en algunas: las de la esquina se cuidan).
+    if (rng.chance(0.45)) deco(r, 'reja', { x0: m.mx0, x1: m.mx1, z: m.cz1 - 0.03, y0: r.y0 + 1.0, y1: r.y0 + r.H, hueco: [m.px - 0.42, m.px + 0.42], alto: 0.5 });
     deco(r, 'zocalo', { tex: 'baldosaPared', h: 1.0 });
   },
   /** Panadería: vitrinas con pan y buñuelos, horno, latas de hornear, greca de tinto y mesitas. */
   panaderia(r, rng) {
-    const m = mostradorAlFrente(r, { cliente: 3.1, alto: 1.15, frente: 'vitrina-pan', encima: ['greca', 'canastaPan'], fondo: false, costados: ['vitrina-pan'], prod: 'pan' });
+    const m = mostradorAlFrente(r, { cliente: 3.1, alto: 1.15, frente: 'vitrina-pan', encima: ['greca', 'canastaPan', 'registradora'], fondo: false, costados: ['vitrina-pan'], prod: 'pan' });
     // Fondo: horno a un lado, carro de latas y estantería de pan.
     const hx = m.s > 0 ? r.X0 : r.X1 - 1.25;
     caja(r, 'horno', hx, hx + 1.25, r.Z0, r.Z0 + 0.85, r.y0, 1.7, { dir: [0, 1] });
@@ -1198,9 +1243,14 @@ export const TEMAS_LOCAL = {
     const ex0 = m.s > 0 ? r.X0 + 2.05 : r.X0;
     const ex1 = m.s > 0 ? r.X1 : r.X1 - 2.05;
     if (ex1 - ex0 > 0.8) caja(r, 'estante', ex0, ex1, r.Z0, r.Z0 + CM.ESTANTE, r.y0, Math.min(2.3, r.H - 0.3), { dir: [0, 1], tex: ['back:panaderia'], prod: 'pan' });
+    // Vitrina refrigerada de las tortas (la de la tajada de torta con el tinto) y la nevera de los jugos.
+    poner(r, 'vitrinaTortas', contraMuros(r, m, 0.62, 1.15), r.y0, 1.35);
+    poner(r, 'nevera', contraMuros(r, m, 0.7, 0.7, [m.s, -m.s]), r.y0, 1.95);
     for (let k = 0; k < 2; k++) if (!mesaClientes(r, m, rng, { kind: 'metal' })) break;
     clientesMostrador(r, m);
     deco(r, 'afiche', { tex: 'menuPanaderia', x: (ex0 + ex1) / 2, z: r.Z0 + CM.ESTANTE + 0.02, y: r.y0 + Math.min(2.55, r.H - 0.35), w: 1.5, h: 0.5, dir: [0, 1] });
+    const zc = paredLibre(r, -m.s, 0.5, m.cz1 + 0.2, r.Z1 - 0.4, r.y0 + 1.45);
+    if (zc !== null) deco(r, 'afiche', { tex: 'calendario', x: m.s > 0 ? r.X0 + 0.02 : r.X1 - 0.02, z: zc, y: r.y0 + 1.75, w: 0.4, h: 0.52, dir: [m.s, 0] });
     deco(r, 'zocalo', { tex: 'baldosaPared', h: 1.3 });
   },
   /** Comidas (Mandingas, granizados, cafeterías): barra con la cocina detrás (plancha, freidora y campana), menú pintado, barra de pared con butacas. */
@@ -1341,7 +1391,120 @@ export const TEMAS_LOCAL = {
     deco(r, 'afiche', { tex: 'aficheMinutos', x: m.px, z: r.Z0 + CM.ESTANTE + 0.02, y: r.y0 + Math.min(2.5, r.H - 0.4), w: 1.1, h: 0.45, dir: [0, 1] });
     deco(r, 'zocalo', { tex: 'baldosaPared', h: 0.12 });
   },
+  /**
+   * Barbería de barrio: el espejo largo con su tocador (máquinas, tijeras,
+   * talco, el frasco azul de las peinillas) y los bombillos encima, dos o
+   * tres sillas de barbero frente al espejo, las sillas de espera con el
+   * televisor y el cartel de los cortes, y al fondo la cajita con la vitrina
+   * de las ceras y el tablero de precios. Piso de ajedrez.
+   */
+  barberia(r, rng) {
+    const dc = (r.door.x0 + r.door.x1) / 2;
+    const L = dc <= 0 ? 1 : -1; // el espejo, en el muro lejos de la puerta
+    const muroL = L > 0 ? r.X1 : r.X0;
+    const muroO = L > 0 ? r.X0 : r.X1;
+    // La caja al fondo, del lado de la puerta, con la estantería de los productos detrás.
+    const cw = Math.min(1.7, Math.max(1.1, (r.X1 - r.X0) * 0.36));
+    const cx0 = L > 0 ? r.X0 : r.X1 - cw;
+    const cz0 = r.Z0 + 0.95;
+    const cz1 = cz0 + 0.52;
+    caja(r, 'mostrador', cx0, cx0 + cw, cz0, cz1, r.y0, 1.0, { dir: [0, 1], frente: 'gondola-drogas', encima: ['registradora', 'ceras'], kind: 'blanco' });
+    caja(r, 'estante', cx0, cx0 + cw, r.Z0, r.Z0 + 0.38, r.y0, Math.min(2.0, r.H - 0.6), { dir: [0, 1], tex: ['gondola-drogas'], prod: 'barberia' });
+    const px = cx0 + cw / 2;
+    r.spots.mostrador.push(spot(r, px, cz1 + 0.5, r.y0, 0, -1));
+    // (Camino de la puerta a la caja: derecho hacia adentro y de lado frente a la caja.)
+    r._libre.push({ x0: dc - CM.CAMINO, x1: dc + CM.CAMINO, z0: cz1, z1: r.Z1 });
+    r._libre.push({ x0: Math.min(px, dc) - CM.CAMINO, x1: Math.max(px, dc) + CM.CAMINO, z0: cz1, z1: cz1 + 1.0 });
+    deco(r, 'afiche', { tex: 'menuBarberia', x: px, z: r.Z0 + 0.4, y: r.y0 + Math.min(2.45, r.H - 0.45), w: Math.min(1.3, cw), h: 0.5, dir: [0, 1] });
+    // Sillas de barbero frente al espejo (de una a tres, según el fondo).
+    const zA = r.Z0 + 0.3;
+    const zB = r.Z1 - CM.ENTRADA - 0.15;
+    const n = Math.max(1, Math.min(3, Math.floor((zB - zA) / 1.3)));
+    const paso = (zB - zA) / n;
+    const cx = muroL - L * 1.05;
+    const sillas = [];
+    for (let k = 0; k < n; k++) {
+      const cz = zA + (k + 0.5) * paso;
+      if (!libre(r, cx - 0.31, cx + 0.31, cz - 0.31, cz + 0.31)) continue;
+      sillas.push(caja(r, 'sillaBarbero', cx - 0.31, cx + 0.31, cz - 0.31, cz + 0.31, r.y0, 1.2, { cx, cz, dir: [L, 0], color: rng.int(0, 2) }));
+    }
+    if (sillas.length) {
+      const z0 = sillas[0].z0 - 0.3;
+      const z1 = sillas[sillas.length - 1].z1 + 0.3;
+      const [tx0, tx1] = contraMuro(r, L, 0.42, 0, 0);
+      caja(r, 'tocador', tx0, tx1, z0, z1, r.y0, 0.86, { dir: [-L, 0], sillas: sillas.map((s) => s.cz) });
+      const hE = Math.min(1.2, r.H - 1.35);
+      deco(r, 'espejo', { x: muroL - L * 0.02, z0: z0 + 0.06, z1: z1 - 0.06, y: r.y0 + 1.0, h: hE, dir: [-L, 0] });
+      deco(r, 'focos', { x: muroL - L * 0.1, z0: z0 + 0.15, z1: z1 - 0.15, y: r.y0 + 1.0 + hE + 0.14, dir: [-L, 0] });
+      // El cliente en la silla más cercana a la puerta y el barbero a su lado.
+      const s0 = sillas[sillas.length - 1];
+      const bz = s0.cz - 0.62 > (sillas[sillas.length - 2]?.z1 ?? -Infinity) + 0.1 ? s0.cz - 0.62 : s0.cz + 0.62;
+      r.spots.tendero.push(spot(r, cx - L * 0.15, bz, r.y0, L * 0.35, s0.cz - bz, { barbero: true }));
+      r.spots.clientes.push(spot(r, cx, s0.cz, r.y0, L, 0, { rol: 'corte', sit: true, female: false }));
+    } else r.spots.tendero.push(spot(r, px, cz0 - 0.45, r.y0, 0, 1));
+    // Sillas de espera contra el otro muro, el cartel de los cortes encima y el televisor.
+    const ze0 = cz1 + 1.05;
+    const ze1 = r.Z1 - CM.ENTRADA - 0.05;
+    let ne = 0;
+    let zm = null;
+    for (let z = ze0; z + 0.5 <= ze1 && ne < 3; z += 0.1) {
+      const [x0, x1] = contraMuro(r, -L, 0.5, 0, 0);
+      if (!libre(r, x0, x1, z, z + 0.5)) continue;
+      const sx = (x0 + x1) / 2;
+      const sz = z + 0.25;
+      caja(r, 'silla', x0 + 0.03, x1 - 0.03, z + 0.03, z + 0.47, r.y0, 0.46, { kind: 'metal', cx: sx, cz: sz, dir: [L, 0], color: 0 });
+      r.spots.clientes.push(spot(r, sx, sz, r.y0, L, 0, { rol: 'espera', sit: true, female: false }));
+      zm = zm === null ? sz : (zm + sz) / 2;
+      ne++;
+      z += 0.42;
+    }
+    const zt = zm ?? (cz1 + r.Z1) / 2;
+    deco(r, 'afiche', { tex: 'aficheCortes', x: muroO + L * 0.02, z: zt, y: r.y0 + Math.min(1.75, r.H - 0.9), w: 1.3, h: 0.65, dir: [L, 0] });
+    deco(r, 'tv', { x: muroO + L * 0.32, z: Math.min(r.Z1 - 0.5, zt + 1.0), y: r.y0 + Math.min(2.3, r.H - 0.55), mira: [L * 0.8, -0.6] });
+    deco(r, 'zocalo', { tex: 'baldosaPared', h: 1.2 });
+  },
+  /**
+   * Ferretería: mostrador de madera con la vitrina de herramientas, la
+   * pared de pinturas detrás, el mueble de cajoncitos de los tornillos, el
+   * tablero de herramientas colgadas, bultos de cemento, tubos de PVC,
+   * rollos de manguera y cable, la escalera de aluminio y el aviso de la
+   * casa.
+   */
+  ferreteria(r, rng) {
+    const m = mostradorAlFrente(r, { cliente: 3.3, frente: 'herramientas', encima: ['registradora', 'tornillos', 'llaves'], fondo: ['pintura', 'herramientas'], costados: ['herramientas'], prod: 'ferreteria' });
+    poner(r, 'cajoncitos', contraMuros(r, m, 0.42, 1.0), r.y0, 1.6);
+    poner(r, 'estante', contraMuros(r, m, 0.42, 1.25, [m.s]), r.y0, 1.9, { tex: ['pintura'], prod: 'pintura' });
+    poner(r, 'sacos', contraMuros(r, m, 0.62, 0.95), r.y0, 0.6);
+    poner(r, 'tubosPVC', contraMuros(r, m, 0.4, 0.4), r.y0, Math.min(2.5, r.H - 0.35));
+    poner(r, 'escalera', contraMuros(r, m, 0.3, 0.56), r.y0, Math.min(2.2, r.H - 0.5));
+    for (const dx of [-1.2, 0, 1.2]) if (m.px + dx > m.mx0 + 0.2 && m.px + dx < m.mx1 - 0.2) deco(r, 'colgados', { x: m.px + dx, z: m.cz1 + 0.35, y: r.y0 + r.H, seed: rng.int(0, 999) });
+    clientesMostrador(r, m);
+    // En lo alto de los muros: los rollos colgados de un lado y el tablero de herramientas del otro.
+    for (const lado of [-m.s, m.s]) {
+      const zc = paredLibre(r, lado, 1.1, m.cz1 + 0.15, r.Z1 - 0.3, r.y0 + 1.75);
+      if (zc === null) continue;
+      const x = lado > 0 ? r.X1 - 0.02 : r.X0 + 0.02;
+      if (lado === -m.s) deco(r, 'afiche', { tex: 'tableroHerramientas', x, z: zc, y: r.y0 + Math.min(2.2, r.H - 0.55), w: 1.0, h: 0.7, dir: [-lado, 0] });
+      else deco(r, 'rollos', { x, z: zc, y: r.y0 + Math.min(2.3, r.H - 0.45), dir: [-lado, 0], seed: rng.int(0, 999) });
+    }
+    deco(r, 'afiche', { tex: 'aficheFerreteria', x: m.px, z: r.Z0 + CM.ESTANTE + 0.02, y: r.y0 + Math.min(2.6, r.H - 0.3), w: 1.3, h: 0.36, dir: [0, 1] });
+    deco(r, 'zocalo', { tex: 'baldosaPared', h: 0.12 });
+  },
 };
+
+/**
+ * Tramo libre (centro z) de largo `l` en el muro lateral `lado` entre z0 y
+ * z1: sin nada macizo pegado al muro que suba más arriba de `yMin` (para
+ * colgar un aviso o un calendario). null si no hay.
+ */
+function paredLibre(r, lado, l, z0, z1, yMin) {
+  for (let z = z0; z + l <= z1; z += 0.1) {
+    const [x0, x1] = contraMuro(r, lado, 0.9, z, z + l);
+    const ok = r.items.every((it) => !it.solid || it.y + it.h < yMin || x0 >= it.x1 || x1 <= it.x0 || z >= it.z1 || z + l <= it.z0);
+    if (ok) return z + l / 2;
+  }
+  return null;
+}
 
 /** Puntos de un comercio para el que llega de afuera: frente a la puerta (en la calle), unos pasos adentro y el yaw del jugador mirando hacia adentro (sim/math.js yawFromDir). */
 export function entradaLocal(r) {

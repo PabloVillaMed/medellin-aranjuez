@@ -19,6 +19,7 @@ import {
   dentroInterior,
   planComercio,
   puntoCompra,
+  temaAviso,
 } from '../../src/sim/interiors.js';
 import { groundHeight } from '../../src/sim/terrain.js';
 import { createPlayerState, emptyMoveInput, stepPlayer } from '../../src/sim/playerController.js';
@@ -125,6 +126,20 @@ describe('comercios a los que se entra', () => {
     expect(nombrados.filter((p) => p.tema === 'comidas').length).toBe(2);
   });
 
+  it('barberías y ferreterías (v3.10): el tema sale del aviso y del nombre', () => {
+    expect(planComercio('com4', 'peluqueria').tema).toBe('barberia');
+    expect(temaAviso('ferreteria', 'Ferretería El Tornillo')).toBe('ferreteria');
+    expect(temaAviso('ferreteria', 'Cacharrería La 92')).toBe('cacharreria');
+    expect(temaAviso('ferreteria', 'Remontadora Los Andes')).toBe(null);
+    expect(planComercio('com5', 'ferreteria', 'Ferretería El Tornillo').tema).toBe('ferreteria');
+    expect(HORARIOS.barberia).toEqual([9, 21]);
+    expect(HORARIOS.ferreteria).toEqual([7, 18]);
+    for (const t of ['barberia', 'ferreteria']) {
+      expect(MENUS_COMERCIO[t].length, t).toBeGreaterThan(0);
+      expect(COMERCIO_TEMAS[t], t).toBeTruthy();
+    }
+  });
+
   it('horario por tema: de día abierto, de noche cortina abajo', () => {
     expect(HORARIOS.tienda).toEqual([6, 22]);
     expect(HORARIOS.panaderia).toEqual([5, 20]);
@@ -150,10 +165,11 @@ describe('comercios a los que se entra', () => {
     expect(abiertoA({}, 12)).toBe(false);
   });
 
-  enCiudad('los de nombre y una selección de genéricos: entre 20 y 30, con su menú o su ropa', () => {
+  // (v3.10: con las barberías y las ferreterías los genéricos suben; el techo pasa de 30 a 45.)
+  enCiudad('los de nombre y una selección de genéricos: entre 20 y 45, con su menú o su ropa', () => {
     const total = L.length;
     expect(total).toBeGreaterThanOrEqual(20);
-    expect(total).toBeLessThanOrEqual(30);
+    expect(total).toBeLessThanOrEqual(45);
     const ids = new Set(L.map((r) => r.id));
     expect(ids.size).toBe(total);
     for (const id of Object.keys(PLANES_LOCAL)) if (!COMERCIO.EXCLUIDOS.includes(id)) expect(ids.has(id), id).toBe(true);
@@ -178,6 +194,20 @@ describe('comercios a los que se entra', () => {
       expect(r.spots.mostrador.length, r.id).toBeGreaterThan(0);
       if (r.tema === 'almacen') expect(r.spots.espejo.length, r.id).toBeGreaterThan(0);
     }
+    // La barbería: sillas de barbero frente al espejo y el barbero junto a la del cliente;
+    // la ferretería: cajoncitos y bultos de cemento. La tienda, con su congelador.
+    for (const r of L.filter((x) => x.tema === 'barberia')) {
+      const sillas = r.items.filter((it) => it.t === 'sillaBarbero');
+      expect(sillas.length, r.id).toBeGreaterThan(0);
+      expect(r.items.some((it) => it.t === 'espejo'), r.id).toBe(true);
+      expect(r.spots.clientes.some((c) => c.rol === 'corte' && c.sit), r.id).toBe(true);
+    }
+    for (const r of L.filter((x) => x.tema === 'ferreteria')) {
+      expect(r.items.some((it) => it.t === 'cajoncitos'), r.id).toBe(true);
+    }
+    expect(L.some((r) => r.tema === 'barberia')).toBe(true);
+    expect(L.some((r) => r.tema === 'ferreteria')).toBe(true);
+    expect(L.some((r) => r.tema === 'tienda' && r.items.some((it) => it.t === 'congelador'))).toBe(true);
     // Mandingas (donde empieza la historia): su lugar de afuera sigue frente a la puerta.
     const m = byId('mandingas92');
     const pm = C.pois.find((p) => p.id === 'mandingas92');

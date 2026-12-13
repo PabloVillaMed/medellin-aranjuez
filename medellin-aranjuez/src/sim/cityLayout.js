@@ -37,7 +37,7 @@ import {
 import { LOCALES, facadeLayout } from './facades.js';
 import { accesoCabe, reasentar, seatBuildings, walkLevel } from './buildingBases.js';
 import { ordenarAlumbrado, tipoDeVia } from './alumbrado.js';
-import { COMERCIO, INTERIORES_ACTIVOS, MENUS_COMERCIO, PLANES, PLANES_LOCAL, TEMA_POR_TIPO, ampliarLocal, aplicarHuella, armarInterior, armarLocal, caminableInteriores, colisionesInterior, planComercio } from './interiors.js';
+import { COMERCIO, INTERIORES_ACTIVOS, MENUS_COMERCIO, PLANES, PLANES_LOCAL, ampliarLocal, aplicarHuella, armarInterior, armarLocal, caminableInteriores, colisionesInterior, planComercio, temaAviso } from './interiors.js';
 
 const FLOOR_H = 3;
 export const PED_RADIUS = 0.35;
@@ -2626,10 +2626,9 @@ function abrirComercios(city, fronts) {
     if (!COMERCIO.CALLES.some((s) => fronts(b, s))) return;
     const s = facadeLayout(b, i)?.shop;
     if (!s || s.access) return;
-    const tema = TEMA_POR_TIPO[s.interior];
+    // (De los avisos de ferretería: la ferretería y la cacharrería; la remontadora se queda con su vitrina.)
+    const tema = temaAviso(s.interior, s.name);
     if (!(cupo[tema] > 0)) return;
-    // De las ferreterías, solo la cacharrería (la remontadora y la ferretería se quedan con su vitrina).
-    if (tema === 'cacharreria' && !/Cacharrer/.test(s.name)) return;
     const f = b.frame;
     let lo = Infinity;
     let hi = -Infinity;
@@ -2659,7 +2658,7 @@ function armarComercios(city) {
   const out = [];
   city.buildings.forEach((b, i) => {
     if (b.gone || b.local?.access !== 'local') return;
-    const plan = planComercio(b.local.id, b.local.kind);
+    const plan = planComercio(b.local.id, b.local.kind, b.local.name);
     const s = plan ? facadeLayout(b, i)?.shop : null;
     if (!s?.access) {
       delete b.local.access;

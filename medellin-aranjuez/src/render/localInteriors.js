@@ -8,7 +8,12 @@
 // altar con veladora, televisor, horno, latas de pan, plancha y freidora,
 // menús pintados, percheros con ponchos, ruanas y camisas, repisas de
 // sombreros aguadeños y carrieles (las mallas de render/outfit.js),
-// maniquíes, espejo y vestier con cortina.
+// maniquíes, espejo y vestier con cortina; desde la v3.10, las barberías
+// (sillas de barbero, tocador con su espejo y bombillos, sillas de espera) y
+// las ferreterías (cajoncitos de tornillos, pinturas, bultos de cemento,
+// tubos de PVC, rollos de manguera y la escalera), la reja de varilla y el
+// congelador de helados de las tiendas y la vitrina de tortas de las
+// panaderías.
 //
 // Luz sin luces reales: cada vértice lleva horneada la luz de los tubos
 // fluorescentes (y la de la nevera, el televisor, la veladora y el horno) y
@@ -79,6 +84,8 @@ const PISOS = {
   drogueria: ['com', 'granito', 0.6],
   papeleria: ['com', 'granito', 0.6],
   almacen: ['com', 'pisoMadera', 3.2],
+  barberia: ['vit', 'piso-ajedrez', 2.4],
+  ferreteria: ['vit', 'piso-granito', 4],
 };
 
 // Colores (lineales; > 1 = luz propia).
@@ -92,6 +99,9 @@ const VIVOS = [C(0.85, 0.15, 0.12), C(0.95, 0.62, 0.2), C(0.15, 0.6, 0.5), C(0.9
 const DROGAS = [C(0.96, 0.96, 0.97), C(0.8, 0.9, 1), C(0.55, 0.82, 0.66), C(0.42, 0.65, 0.86), C(0.98, 0.84, 0.88), C(0.99, 0.9, 0.55)];
 const CANASTAS = [C(0.78, 0.1, 0.1), C(0.95, 0.72, 0.08), C(0.12, 0.35, 0.72), C(0.13, 0.48, 0.22)];
 const PAN = [C(0.85, 0.6, 0.3), C(0.92, 0.72, 0.4), C(0.75, 0.48, 0.22), C(0.96, 0.82, 0.55)];
+const PINTURAS = [C(0.95, 0.95, 0.93), C(0.85, 0.15, 0.12), C(0.15, 0.35, 0.7), C(0.95, 0.75, 0.15), C(0.2, 0.55, 0.3), C(0.95, 0.55, 0.65), C(0.55, 0.75, 0.9), C(0.9, 0.85, 0.7)];
+const CUERO_SILLA = [C(0.1, 0.1, 0.11), C(0.55, 0.07, 0.07), C(0.12, 0.2, 0.42)];
+const CROMO = C(0.9, 0.91, 0.94);
 const hex = (n) => {
   const c = new THREE.Color().setHex(n);
   return [c.r, c.g, c.b];
@@ -217,7 +227,7 @@ let MATS = null;
 function menusTableros() {
   const de = (id) => (LOCAL_SPOTS.find((l) => l.id === id)?.menu ?? []).map((m) => ({ name: m.name, price: m.price }));
   const gen = (t) => (MENUS_COMERCIO[t] ?? []).map((m) => ({ name: m.name, price: m.price }));
-  return { menuPapas: de('mandingas92'), menuGranizados: de('granizados92'), menuPanaderia: gen('panaderia'), menuComidas: gen('comidas') };
+  return { menuPapas: de('mandingas92'), menuGranizados: de('granizados92'), menuPanaderia: gen('panaderia'), menuComidas: gen('comidas'), menuBarberia: gen('barberia') };
 }
 
 /** Materiales de los comercios (uno por atlas, sin sombreado; compartidos por todos los locales y los frentes). */
@@ -510,6 +520,19 @@ export class LocalView {
       case 'cruz':
         add(it.x, it.y, it.z + 0.3, [0.4, 1.2, 0.6], 0.25, 1.6);
         break;
+      case 'congelador':
+        add((it.x0 + it.x1) / 2, it.y + it.h + 0.2, (it.z0 + it.z1) / 2, [0.75, 0.9, 1.15], 0.22, 1.5);
+        break;
+      case 'vitrinaTortas': {
+        const F = marco(it);
+        const [x, z] = F.p(F.W / 2, -0.3);
+        add(x, it.y + 1.0, z, [1.15, 1.05, 0.9], 0.3, 1.7);
+        break;
+      }
+      case 'focos':
+        // Los bombillos sobre el espejo de la barbería: luz cálida a lo largo del tocador.
+        for (let z = it.z0; z <= it.z1 + 1e-6; z += Math.max(0.6, (it.z1 - it.z0) / 3)) add(it.x - (it.dir?.[0] ?? 0) * -0.3, it.y - 0.2, z, [1.25, 1.05, 0.8], 0.26, 1.9);
+        break;
       default:
         break;
     }
@@ -618,6 +641,28 @@ export class LocalView {
         return this._fotocopiadora(it);
       case 'cruz':
         return this._cruz(it);
+      case 'sillaBarbero':
+        return this._sillaBarbero(it);
+      case 'tocador':
+        return this._tocador(it);
+      case 'focos':
+        return this._focos(it);
+      case 'reja':
+        return this._reja(it);
+      case 'congelador':
+        return this._congelador(it);
+      case 'vitrinaTortas':
+        return this._vitrinaTortas(it);
+      case 'cajoncitos':
+        return this._cajoncitos(it);
+      case 'sacos':
+        return this._sacos(it);
+      case 'tubosPVC':
+        return this._tubosPVC(it);
+      case 'escalera':
+        return this._escalera(it);
+      case 'rollos':
+        return this._rollos(it);
       default:
         return null;
     }
@@ -775,6 +820,54 @@ export class LocalView {
           this._i('caja', x, y, z, 0.24, 0.3, 0.12, rng.range(-0.2, 0.2), k ? [0.95, 0.9, 0.82] : [0.75, 0.2, 0.3]);
         }
         break;
+      case 'huevos': {
+        // Dos cubetas de huevos, una encima de la otra (la de arriba con la tapa de cartón vista desde arriba).
+        const [x, z] = at(0, 0);
+        for (let k = 0; k < 2; k++) com.caja(x - 0.15 + k * 0.01, x + 0.15 + k * 0.01, y + k * 0.065, y + (k + 1) * 0.065, z - 0.15, z + 0.15, { t: { t: 'carton', yp: 'huevos' }, col: [1, 1, 1] });
+        break;
+      }
+      case 'cuaderno': {
+        // El cuaderno de los fiados, abierto, con el lapicero encima.
+        const [x, z] = at(0, 0.08);
+        com.caja(x - 0.16, x + 0.16, y, y + 0.012, z - 0.11, z + 0.11, { t: { t: 'blanco', yp: 'cuaderno' }, col: [1, 1, 1] });
+        const g = new THREE.CylinderGeometry(0.005, 0.005, 0.14, 6);
+        E4.set(0, 0.6, Math.PI / 2, 'YXZ');
+        Q4.setFromEuler(E4);
+        M4.compose(V4.set(x + 0.04, y + 0.018, z + 0.02), Q4, S4.set(1, 1, 1));
+        com.geom(g, M4, [0.15, 0.3, 0.75]);
+        g.dispose();
+        break;
+      }
+      case 'ceras':
+        // Vitrinita de vidrio con las ceras, los geles y las lociones.
+        {
+          const [x, z] = at(0, 0);
+          this.vidrio.caja(x - 0.25, x + 0.25, y, y + 0.32, z - 0.13, z + 0.13, { skip: 'y-' });
+          for (let k = 0; k < 8; k++) {
+            const [cx, cz] = at(-0.19 + (k % 4) * 0.125, (Math.floor(k / 4) - 0.5) * 0.12);
+            if (k % 2) this._i('lata', cx, y, cz, 0.08, 0.05, 0.08, 0, rng.pick([[0.15, 0.2, 0.55], [0.8, 0.1, 0.12], [0.1, 0.1, 0.12], [0.9, 0.75, 0.2]]));
+            else this._i('lata', cx, y, cz, 0.045, 0.16, 0.045, 0, rng.pick([[0.2, 0.6, 0.85], [0.95, 0.95, 0.95], [0.35, 0.15, 0.08]]));
+          }
+        }
+        break;
+      case 'tornillos':
+        // Frascos de tornillos y chazos (de vidrio, de los de compota) con la tapa de color.
+        for (let k = 0; k < 5; k++) {
+          const [x, z] = at(-0.24 + k * 0.12, rng.range(-0.04, 0.04));
+          this._i('lata', x, y, z, 0.09, 0.12, 0.09, 0, [0.62, 0.63, 0.66]);
+          this._i('lata', x, y + 0.12, z, 0.095, 0.02, 0.095, 0, rng.pick(VIVOS));
+        }
+        break;
+      case 'llaves': {
+        // La máquina de copiar llaves y el tablero de las llaves en bruto.
+        const [x, z] = at(0, 0);
+        com.caja(x - 0.16, x + 0.16, y, y + 0.06, z - 0.12, z + 0.12, { col: [0.2, 0.32, 0.6] });
+        com.caja(x - 0.12, x + 0.12, y + 0.06, y + 0.2, z - 0.04, z + 0.06, { col: [0.25, 0.38, 0.68] });
+        com.cyl(x - 0.05, y + 0.12, z - 0.06, 0.035, 0.035, 0.01, ACERO, 12);
+        com.cyl(x + 0.05, y + 0.12, z - 0.06, 0.035, 0.035, 0.01, ACERO, 12);
+        for (let k = 0; k < 6; k++) this._i('caja', x - 0.12 + k * 0.05, y + 0.06, z + 0.09, 0.02, 0.05, 0.004, 0, [0.85, 0.72, 0.35]);
+        break;
+      }
       default:
         break;
     }
@@ -794,7 +887,7 @@ export class LocalView {
     const y = it.y;
     const h = it.h;
     const prod = it.prod ?? 'viveres';
-    const metal = prod === 'viveres' || prod === 'drogas' || prod === 'cacharro';
+    const metal = prod === 'viveres' || prod === 'drogas' || prod === 'cacharro' || prod === 'pintura' || prod === 'ferreteria';
     const fr = metal ? { t: 'blanco', col: prod === 'drogas' ? [0.93, 0.95, 0.96] : [0.62, 0.64, 0.67] } : { t: 'madera', col: MADERA };
     const D = F.D;
     // Fondo pintado (las casillas del atlas de las vitrinas: estanterías llenas) por tramos.
@@ -887,6 +980,58 @@ export class LocalView {
           if (nivel % 2 === 0) this._i('sombrero', x, yb, z, 1, 1, 1, F.yaw + rng.range(-0.3, 0.3), [1, 1, 1]);
           else this._i('carriel', x, yb, z, 1, 1, 1, F.yaw + rng.range(-0.3, 0.3), [0.95, 0.95, 0.95]);
           u += 0.42;
+          break;
+        }
+        case 'pintura': {
+          // Galones y cuñetes de pintura (con la tapa y la franja de color).
+          const r0 = rng.range(0.085, 0.13);
+          const hh = Math.min(alto, r0 * 2.1);
+          const c = rng.pick(PINTURAS);
+          for (let j = 0; j < 2; j++) {
+            const [x, z] = F.p(u + r0, w0 + r0 + j * (r0 * 2 + 0.01));
+            if (j && w0 + r0 * 4 > D) break;
+            this._i('lata', x, yb, z, r0 * 2, hh, r0 * 2, 0, [0.88, 0.88, 0.9]);
+            this._i('lata', x, yb + hh * 0.35, z, r0 * 2.02, hh * 0.35, r0 * 2.02, 0, c);
+            this._i('lata', x, yb + hh, z, r0 * 1.9, 0.012, r0 * 1.9, 0, c);
+          }
+          u += r0 * 2 + 0.02;
+          break;
+        }
+        case 'ferreteria': {
+          // Cajas de herramientas, frascos de tornillos y algún galón.
+          const q = rng.next();
+          if (q < 0.45) {
+            const w = rng.range(0.1, 0.22);
+            const c = rng.pick([[0.85, 0.15, 0.1], [0.95, 0.7, 0.1], [0.2, 0.3, 0.6], [0.3, 0.3, 0.32], [0.85, 0.85, 0.82]]);
+            const [x, z] = F.p(u + w / 2, w0 + 0.1);
+            this._i('caja', x, yb, z, w, Math.min(alto, rng.range(0.08, 0.2)), 0.18, F.yaw, c);
+            u += w + 0.02;
+          } else if (q < 0.8) {
+            const rr = rng.range(0.035, 0.05);
+            for (let j = 0; j < 2; j++) {
+              const [x, z] = F.p(u + rr, w0 + rr + j * (rr * 2 + 0.02));
+              this._i('lata', x, yb, z, rr * 2, Math.min(alto, 0.12), rr * 2, 0, [0.62, 0.63, 0.66]);
+              this._i('lata', x, yb + Math.min(alto, 0.12), z, rr * 2.1, 0.02, rr * 2.1, 0, rng.pick(VIVOS));
+            }
+            u += rr * 2 + 0.015;
+          } else {
+            const r0 = 0.09;
+            const [x, z] = F.p(u + r0, w0 + r0);
+            this._i('lata', x, yb, z, r0 * 2, Math.min(alto, 0.2), r0 * 2, 0, rng.pick(PINTURAS));
+            u += r0 * 2 + 0.03;
+          }
+          break;
+        }
+        case 'barberia': {
+          // Ceras, geles, lociones y champús.
+          const rr = rng.range(0.025, 0.045);
+          const hh = Math.min(alto, rng.range(0.07, 0.22));
+          const c = rng.pick([[0.15, 0.2, 0.55], [0.8, 0.1, 0.12], [0.1, 0.1, 0.12], [0.9, 0.75, 0.2], [0.2, 0.6, 0.85], [0.95, 0.95, 0.95], [0.35, 0.15, 0.08]]);
+          for (let j = 0; j < 2; j++) {
+            const [x, z] = F.p(u + rr, w0 + rr + j * (rr * 2 + 0.02));
+            this._i('lata', x, yb, z, rr * 2, hh, rr * 2, 0, c);
+          }
+          u += rr * 2 + 0.02;
           break;
         }
         case 'tenis': {
@@ -1434,6 +1579,270 @@ export class LocalView {
     const { x, z, y } = it;
     this.com.caja(x - 0.28, x + 0.28, y - 0.3, y + 0.3, z, z + 0.08, { col: [0.95, 0.95, 0.95] });
     this.comLuz.cara([x - 0.26, y - 0.28, z + 0.082], [0.52, 0, 0], [0, 0.56, 0], [0, 0, 1], 'cruz', [1.5, 1.6, 1.5]);
+  }
+
+  /** Silla de barbero: pie de cromo con su bomba, cojín y espaldar de cuerina, cabecero, brazos y apoyapiés (mira al espejo). */
+  _sillaBarbero(it) {
+    const F = marco(it);
+    const y = it.y;
+    const W = F.W;
+    const D = F.D;
+    const cue = CUERO_SILLA[(it.color ?? 0) % CUERO_SILLA.length];
+    const [cx, cz] = F.p(W / 2, D / 2);
+    const com = this.com;
+    com.cyl(cx, y, cz, 0.27, 0.29, 0.04, CROMO, 20);
+    com.cyl(cx, y + 0.04, cz, 0.075, 0.075, 0.28, CROMO, 12);
+    com.cyl(cx, y + 0.3, cz, 0.16, 0.16, 0.03, [0.2, 0.2, 0.22], 14);
+    // Cojín y espaldar (un poco echado hacia atrás) con el cabecero.
+    this._fbox(F, 0.07, W - 0.07, 0.1, D - 0.06, y + 0.33, y + 0.48, { col: cue });
+    this._fbox(F, 0.09, W - 0.09, D - 0.14, D - 0.03, y + 0.48, y + 1.02, { col: cue });
+    this._fbox(F, 0.09, W - 0.09, D - 0.16, D - 0.14, y + 0.52, y + 0.98, { col: cue.map((v) => v * 1.25 + 0.03) });
+    this._fbox(F, W / 2 - 0.025, W / 2 + 0.025, D - 0.06, D - 0.02, y + 1.02, y + 1.1, { col: CROMO });
+    this._fbox(F, 0.19, W - 0.19, D - 0.12, D - 0.02, y + 1.1, y + 1.2, { col: cue });
+    // Brazos de cromo y apoyapiés.
+    for (const u of [0.0, W - 0.07]) {
+      this._fbox(F, u, u + 0.07, 0.08, D - 0.12, y + 0.62, y + 0.67, { col: CROMO });
+      this._fbox(F, u + 0.015, u + 0.055, 0.12, 0.17, y + 0.46, y + 0.62, { col: CROMO });
+    }
+    this._fbox(F, W / 2 - 0.02, W / 2 + 0.02, 0.0, 0.12, y + 0.14, y + 0.33, { col: CROMO });
+    this._fbox(F, 0.1, W - 0.1, -0.06, 0.06, y + 0.12, y + 0.15, { col: CROMO });
+    // La palanca de la bomba.
+    this._fbox(F, W - 0.02, W + 0.06, D / 2 - 0.02, D / 2 + 0.02, y + 0.2, y + 0.23, { col: CROMO });
+  }
+
+  /** Tocador de la barbería (contra el muro del espejo): mueble con cajones, sobre de granito y, frente a cada silla, las herramientas. */
+  _tocador(it) {
+    const F = marco(it);
+    const y = it.y;
+    const h = it.h;
+    const com = this.com;
+    const rng = this.rng;
+    this._fbox(F, 0, F.W, 0.03, F.D, y, y + h - 0.04, { t: 'maderaOscura', col: [1, 1, 1], rep: 1.2, paso: 1.2 });
+    for (let u = 0.5; u < F.W - 0.2; u += 0.5) this._fquad(F, com, 'blanco', u - 0.008, u + 0.008, y + 0.08, y + h - 0.1, 0.025, [0.3, 0.22, 0.15]);
+    this._fquad(F, com, 'blanco', 0.05, F.W - 0.05, y + h - 0.22, y + h - 0.2, 0.025, [0.3, 0.22, 0.15]);
+    this._fbox(F, -0.02, F.W + 0.02, -0.02, F.D, y + h - 0.04, y + h, { t: 'granito', col: [0.95, 0.95, 0.95], rep: 0.8 });
+    const top = y + h;
+    const uDe = (z) => (it.dir[0] > 0 ? it.z1 - z : z - it.z0);
+    for (const sz of it.sillas ?? []) {
+      const u = uDe(sz);
+      const at = (du, dw) => F.p(u + du, F.D * 0.5 + dw);
+      // Máquina de motilar (con su cable), tijeras, peinilla, talco, atomizador y el frasco azul de las peinillas.
+      let [x, z] = at(-0.32, 0.02);
+      com.caja(x - 0.03, x + 0.03, top, top + 0.045, z - 0.075, z + 0.075, { col: [0.12, 0.12, 0.13] });
+      [x, z] = at(-0.2, 0.05);
+      com.caja(x - 0.02, x + 0.02, top, top + 0.04, z - 0.06, z + 0.06, { col: rng.pick([[0.75, 0.6, 0.2], [0.12, 0.12, 0.13], [0.6, 0.62, 0.66]]) });
+      [x, z] = at(-0.08, -0.05);
+      com.caja(x - 0.012, x + 0.012, top, top + 0.006, z - 0.07, z + 0.07, { col: ACERO });
+      [x, z] = at(0.05, -0.08);
+      com.caja(x - 0.08, x + 0.08, top, top + 0.004, z - 0.015, z + 0.015, { col: [0.1, 0.1, 0.1] });
+      [x, z] = at(0.16, 0.05);
+      this._i('lata', x, top, z, 0.07, 0.15, 0.07, 0, [0.96, 0.96, 0.95]);
+      [x, z] = at(0.26, 0.02);
+      this._i('lata', x, top, z, 0.06, 0.18, 0.06, 0, [0.4, 0.65, 0.9]);
+      this._i('lata', x, top + 0.18, z, 0.025, 0.05, 0.025, 0, [0.1, 0.1, 0.12]);
+      [x, z] = at(0.38, 0.03);
+      this.vidrio.cyl(x, top, z, 0.055, 0.055, 0.22, [1, 1, 1], 12);
+      this._i('lata', x, top, z, 0.1, 0.17, 0.1, 0, [0.15, 0.45, 0.9]);
+      for (let k = 0; k < 3; k++) this._i('caja', x - 0.02 + k * 0.02, top + 0.1, z, 0.006, 0.16, 0.03, 0, [0.12, 0.12, 0.13]);
+    }
+    // Toallas dobladas en una punta.
+    const [tx, tz] = F.p(F.W - 0.25, F.D * 0.45);
+    for (let k = 0; k < 3; k++) this._i('caja', tx, top + k * 0.045, tz, 0.3, 0.04, 0.22, F.yaw, k % 2 ? [0.95, 0.95, 0.95] : [0.95, 0.92, 0.85]);
+  }
+
+  /** Bombillos encima del espejo de la barbería (los de camerino). */
+  _focos(it) {
+    const d = it.dir?.[0] ?? 1;
+    const xw = it.x - d * 0.1; // el muro
+    this.com.caja(Math.min(xw, it.x) - 0.01, Math.max(xw, it.x) + 0.01, it.y + 0.03, it.y + 0.08, it.z0 - 0.05, it.z1 + 0.05, { col: [0.2, 0.2, 0.22] });
+    const n = Math.max(2, Math.round((it.z1 - it.z0) / 0.32) + 1);
+    for (let k = 0; k < n; k++) {
+      const z = it.z0 + ((it.z1 - it.z0) * k) / (n - 1);
+      this.com.cyl(it.x, it.y, z, 0.02, 0.02, 0.04, [0.7, 0.7, 0.72], 8);
+      this.comLuz.sphere(it.x, it.y - 0.02, z, 0.045, [2.8, 2.5, 1.9], 8);
+    }
+  }
+
+  /** Reja de varilla sobre el mostrador de la tienda, con la ventanilla por donde se despacha. */
+  _reja(it) {
+    const com = this.com;
+    const col = [0.16, 0.24, 0.2];
+    const z = it.z;
+    const [h0, h1] = it.hueco ?? [0, 0];
+    const yv = it.y0 + (it.alto ?? 0.5);
+    for (let x = it.x0 + 0.06; x < it.x1 - 0.03; x += 0.11) {
+      const enHueco = x > h0 && x < h1;
+      com.caja(x - 0.007, x + 0.007, enHueco ? yv : it.y0, it.y1, z - 0.007, z + 0.007, { col, skip: 'y- y+' });
+    }
+    for (const y of [it.y0, yv, (yv + it.y1) / 2, it.y1 - 0.08]) {
+      if (y === it.y0) {
+        com.caja(it.x0, h0, y, y + 0.025, z - 0.012, z + 0.012, { col });
+        com.caja(h1, it.x1, y, y + 0.025, z - 0.012, z + 0.012, { col });
+      } else com.caja(it.x0, it.x1, y, y + 0.025, z - 0.012, z + 0.012, { col });
+    }
+    // Marco de la ventanilla.
+    for (const x of [h0, h1]) com.caja(x - 0.015, x + 0.015, it.y0, yv, z - 0.015, z + 0.015, { col });
+  }
+
+  /** Congelador horizontal de los helados: tapas corredizas de vidrio, los helados adentro con su luz y la franja de color. */
+  _congelador(it) {
+    const F = marco(it);
+    const y = it.y;
+    const h = it.h;
+    const rng = this.rng;
+    this._fbox(F, 0, F.W, 0, F.D, y, y + 0.08, { col: [0.25, 0.25, 0.27] });
+    this._fbox(F, 0, F.W, 0, F.D, y + 0.08, y + h - 0.06, { col: [0.95, 0.96, 0.97], skip: 'y- y+' });
+    this._fquad(F, this.com, 'blanco', 0.04, F.W - 0.04, y + 0.42, y + 0.6, -0.005, [0.18, 0.42, 0.85]);
+    this._fquad(F, this.com, 'blanco', 0.04, F.W - 0.04, y + 0.62, y + 0.66, -0.005, [0.95, 0.75, 0.15]);
+    // Por dentro: el fondo con luz fría y los helados.
+    this._fbox(F, 0.04, F.W - 0.04, 0.04, F.D - 0.04, y + h - 0.3, y + h - 0.28, { col: [0.95, 1.15, 1.35], skip: 'y-' }, this.comLuz);
+    for (let k = 0; k < 14; k++) {
+      const [x, z] = F.p(rng.range(0.1, F.W - 0.1), rng.range(0.1, F.D - 0.1));
+      this._i('caja', x, y + h - 0.28, z, rng.range(0.08, 0.14), rng.range(0.03, 0.08), rng.range(0.05, 0.1), rng.range(0, 3), rng.pick(VIVOS));
+    }
+    // Borde de arriba y las dos tapas de vidrio.
+    for (const [u0, u1, w0, w1] of [[0, F.W, 0, 0.04], [0, F.W, F.D - 0.04, F.D], [0, 0.04, 0, F.D], [F.W - 0.04, F.W, 0, F.D], [F.W / 2 - 0.015, F.W / 2 + 0.015, 0, F.D]]) this._fbox(F, u0, u1, w0, w1, y + h - 0.06, y + h, { col: [0.85, 0.86, 0.88] });
+    this._fbox(F, 0.04, F.W - 0.04, 0.04, F.D - 0.04, y + h - 0.04, y + h - 0.03, {}, this.vidrio);
+  }
+
+  /** Vitrina refrigerada de las tortas: base, vidrio con dos pisos de tortas y la luz arriba. */
+  _vitrinaTortas(it) {
+    const F = marco(it);
+    const y = it.y;
+    const h = it.h;
+    const rng = this.rng;
+    const com = this.com;
+    const yb = y + 0.78;
+    this._fbox(F, 0, F.W, 0, F.D, y, yb, { t: 'blanco', col: [0.92, 0.92, 0.94] });
+    this._fquad(F, com, 'blanco', 0.04, F.W - 0.04, y + 0.55, y + 0.68, -0.005, [0.62, 0.32, 0.18]);
+    this._fbox(F, 0, F.W, 0, F.D, y + h - 0.08, y + h, { t: 'blanco', col: [0.9, 0.9, 0.92] });
+    this._fbox(F, 0.05, F.W - 0.05, 0.1, 0.16, y + h - 0.1, y + h - 0.08, { col: [2.4, 2.3, 2.0], skip: 'y+' }, this.comLuz);
+    for (const [u, w] of [[0.02, 0.02], [F.W - 0.02, 0.02], [0.02, F.D - 0.02], [F.W - 0.02, F.D - 0.02]]) this._fbox(F, u - 0.012, u + 0.012, w - 0.012, w + 0.012, yb, y + h - 0.08, { col: ACERO });
+    this.vidrio.caja(Math.min(it.x0, it.x1) + 0.01, Math.max(it.x0, it.x1) - 0.01, yb, y + h - 0.08, it.z0 + 0.01, it.z1 - 0.01, { skip: 'y- y+' });
+    const y2 = yb + Math.min(0.28, (h - 0.86) / 2 + 0.04);
+    this._fbox(F, 0.03, F.W - 0.03, 0.03, F.D - 0.03, y2 - 0.012, y2, {}, this.vidrio);
+    const SABORES = [[[0.38, 0.2, 0.1], [0.3, 0.14, 0.07]], [[0.97, 0.95, 0.9], [0.98, 0.7, 0.75]], [[0.95, 0.85, 0.6], [0.98, 0.97, 0.95]], [[0.98, 0.75, 0.8], [0.95, 0.95, 0.95]]];
+    for (const yy of [yb, y2]) {
+      const n = Math.max(1, Math.floor((F.W - 0.1) / 0.34));
+      for (let k = 0; k < n; k++) {
+        const [x, z] = F.p(0.05 + (k + 0.5) * ((F.W - 0.1) / n), F.D / 2);
+        const rr = rng.range(0.11, 0.14);
+        const hh = rng.range(0.09, 0.13);
+        const [cuerpo, cubierta] = rng.pick(SABORES);
+        com.cyl(x, yy, z, rr + 0.02, rr + 0.02, 0.01, [0.95, 0.95, 0.95], 16);
+        com.cyl(x, yy + 0.01, z, rr, rr, hh, cuerpo, 16);
+        com.cyl(x, yy + 0.01 + hh, z, rr + 0.005, rr + 0.005, 0.02, cubierta, 16);
+        for (let c = 0; c < 4; c++) {
+          const a = (c / 4) * Math.PI * 2 + rng.range(0, 1);
+          com.sphere(x + Math.sin(a) * rr * 0.6, yy + 0.04 + hh, z + Math.cos(a) * rr * 0.6, 0.018, [0.85, 0.08, 0.12], 6);
+        }
+      }
+    }
+  }
+
+  /** Mueble de cajoncitos de los tornillos, las puntillas y los chazos (con un par de cajas encima). */
+  _cajoncitos(it) {
+    const F = marco(it);
+    this._fbox(F, 0, F.W, 0, F.D, it.y, it.y + it.h, { t: 'maderaOscura', frente: 'cajoncitos', col: [1, 1, 1], rep: 0.8, paso: 0.8 });
+    const rng = this.rng;
+    for (let k = 0; k < 2; k++) {
+      const [x, z] = F.p(0.2 + k * 0.45, F.D / 2);
+      this._i('caja', x, it.y + it.h, z, 0.32, rng.range(0.15, 0.25), 0.25, F.yaw + rng.range(-0.1, 0.1), rng.pick([[0.85, 0.15, 0.1], [0.95, 0.7, 0.1], [0.75, 0.6, 0.45]]));
+    }
+  }
+
+  /** Arrume de bultos de cemento (de a dos por hilada, cruzados). */
+  _sacos(it) {
+    const along = it.x1 - it.x0 > it.z1 - it.z0;
+    const n = Math.max(1, Math.floor(it.h / 0.145));
+    for (let k = 0; k < n; k++) {
+      const y = it.y + k * 0.145;
+      const j = k % 2 ? 0.02 : -0.02;
+      for (let s = 0; s < 2; s++) {
+        if (along) {
+          const xm = (it.x0 + it.x1) / 2;
+          const xa = s ? xm + 0.01 : it.x0 + 0.02;
+          const xb = s ? it.x1 - 0.02 : xm - 0.01;
+          this.com.caja(xa + j, xb + j, y, y + 0.135, it.z0 + 0.03, it.z1 - 0.03, { t: { t: 'sacoCemento', yp: 'sacoCemento' }, col: [1, 1, 1], skip: 'y-' });
+        } else {
+          const zm = (it.z0 + it.z1) / 2;
+          const za = s ? zm + 0.01 : it.z0 + 0.02;
+          const zb = s ? it.z1 - 0.02 : zm - 0.01;
+          this.com.caja(it.x0 + 0.03, it.x1 - 0.03, y, y + 0.135, za + j, zb + j, { t: { t: 'sacoCemento', yp: 'sacoCemento' }, col: [1, 1, 1], skip: 'y-' });
+        }
+      }
+    }
+  }
+
+  /** Canasta con los tubos de PVC parados (blancos, naranjados y grises). */
+  _tubosPVC(it) {
+    const rng = this.rng;
+    const x = (it.x0 + it.x1) / 2;
+    const z = (it.z0 + it.z1) / 2;
+    const hw = (it.x1 - it.x0) / 2 - 0.02;
+    const hd = (it.z1 - it.z0) / 2 - 0.02;
+    this.com.caja(x - hw, x + hw, it.y, it.y + 0.45, z - hd, z + hd, { col: [0.2, 0.35, 0.6], skip: 'y+' });
+    const g = new THREE.CylinderGeometry(1, 1, 1, 10);
+    for (let k = 0; k < 11; k++) {
+      const rr = rng.range(0.018, 0.04);
+      const L = it.h - rng.range(0, 0.35);
+      const px = x + rng.range(-hw + 0.05, hw - 0.05);
+      const pz = z + rng.range(-hd + 0.05, hd - 0.05);
+      E4.set(rng.range(-0.06, 0.06), 0, rng.range(-0.06, 0.06), 'XYZ');
+      Q4.setFromEuler(E4);
+      M4.compose(V4.set(px, it.y + L / 2, pz), Q4, S4.set(rr, L, rr));
+      this.com.geom(g, M4, rng.pick([[0.96, 0.96, 0.94], [0.96, 0.96, 0.94], [0.92, 0.55, 0.2], [0.55, 0.56, 0.6]]));
+    }
+    g.dispose();
+  }
+
+  /** Escalera de tijera de aluminio recostada al muro. */
+  _escalera(it) {
+    const lado = -(it.dir?.[0] ?? 1); // el muro
+    const xw = lado > 0 ? it.x1 : it.x0;
+    const xb = xw - lado * 0.27;
+    const xt = xw - lado * 0.04;
+    const h = it.h;
+    const z = (it.z0 + it.z1) / 2;
+    const len = Math.hypot(xt - xb, h);
+    const phi = -Math.atan2(xt - xb, h);
+    const g = new THREE.BoxGeometry(0.035, len, 0.05);
+    const col = [0.82, 0.84, 0.88];
+    for (const s of [-1, 1]) {
+      E4.set(0, 0, phi, 'XYZ');
+      Q4.setFromEuler(E4);
+      M4.compose(V4.set((xb + xt) / 2, it.y + h / 2, z + s * 0.21), Q4, S4.set(1, 1, 1));
+      this.com.geom(g, M4, col);
+    }
+    g.dispose();
+    for (let yy = 0.28; yy < h - 0.15; yy += 0.28) {
+      const x = xb + ((xt - xb) * yy) / h;
+      this.com.caja(x - 0.035, x + 0.035, it.y + yy - 0.012, it.y + yy + 0.012, z - 0.21, z + 0.21, { col });
+    }
+    // Las patas de caucho.
+    for (const s of [-1, 1]) this.com.caja(xb - 0.025, xb + 0.025, it.y, it.y + 0.04, z + s * 0.21 - 0.03, z + s * 0.21 + 0.03, { col: NEGRO });
+  }
+
+  /** Rollos de manguera y de cable colgados de unos ganchos en el muro. */
+  _rollos(it) {
+    const rng = makeRng(it.seed ?? 3);
+    const d = it.dir?.[0] ?? 1;
+    const cols = [[0.2, 0.6, 0.25], [0.1, 0.1, 0.11], [0.8, 0.15, 0.12], [0.15, 0.3, 0.7], [0.95, 0.75, 0.15]];
+    for (let k = -1; k <= 1; k++) {
+      const z = it.z + k * 0.38;
+      const rr = rng.range(0.13, 0.17);
+      const tub = rng.range(0.018, 0.032);
+      const g = new THREE.TorusGeometry(rr, tub, 6, 20);
+      const c = rng.pick(cols);
+      for (let j = 0; j < 3; j++) {
+        E4.set(0, Math.PI / 2, rng.range(-0.15, 0.15), 'YXZ');
+        Q4.setFromEuler(E4);
+        M4.compose(V4.set(it.x + d * (0.05 + j * tub * 1.6), it.y - rr, z), Q4, S4.set(1, 1, 1));
+        this.com.geom(g, M4, c.map((v) => v * (1 - j * 0.08)));
+      }
+      g.dispose();
+      this.com.caja(Math.min(it.x, it.x + d * 0.14), Math.max(it.x, it.x + d * 0.14), it.y - 0.02, it.y + 0.01, z - 0.012, z + 0.012, { col: ACERO });
+    }
   }
 
   update() {}
