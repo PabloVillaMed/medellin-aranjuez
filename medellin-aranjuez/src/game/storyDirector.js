@@ -11,6 +11,7 @@ import { makeRng } from '../sim/rng.js';
 import { CharacterRig, randomLook } from '../render/characterRig.js';
 import { StorySystem } from './story.js';
 import { CHAPTERS, MISSION_LINES, STORY_CAST, STORY_LINE, storyVoiceFile } from './storyLines.js';
+import { MotoRaponazo, RAPONAZO } from './cineRaponazo.js';
 
 /** El raponazo del comienzo: cuánto dura la oferta (s) y a qué distancia se pierde. */
 export const OFERTA_RAPONAZO = { t: 16, lejos: 40 };
@@ -34,6 +35,8 @@ export class StoryDirector {
     this.speaking = null;
     this.queue = []; // líneas por decir, una tras otra (fuera de las cinemáticas)
     this.offer = null; // el raponazo del comienzo, mientras se ofrece
+    this.timeScale = 1; // cámara lenta de las cinemáticas (Game escala con esto el paso del barrio)
+    this.moto = null; // la moto del raponazo mientras dura la cinemática de entrada
     this.el = document.getElementById('cine');
     this.subEl = document.getElementById('cine-sub');
     this.titleEl = document.getElementById('cine-title');
@@ -375,8 +378,11 @@ export class StoryDirector {
     const side = -1;
     const walkA = { x: P.x + F.ux * side * 24, z: P.z + F.uz * side * 24 };
     const walkB = { x: P.x + F.ux * side * 2.2, z: P.z + F.uz * side * 2.2 };
-    const stand = { x: this.seat.x + F.nx * 1.6 + F.ux * side * 1.3, z: this.seat.z + F.nz * 1.6 + F.uz * side * 1.3 };
+    // (Un paso al lado de la silla: la moto del raponazo pasa entre los dos y la calle.)
+    const stand = { x: this.seat.x + F.nx * 1.35 + F.ux * side * 2.2, z: this.seat.z + F.nz * 1.35 + F.uz * side * 2.2 };
     const faceAbuela = yawTo(this.seat.x - stand.x, this.seat.z - stand.z);
+    // La moto del raponazo (si no se puede armar, la escena queda como antes: solo se oye).
+    const robo = this._nuevaMoto(stand);
     // Llegada por la estación Caribe: el final del puente y la escalera que
     // baja a Moravia (marco local de la estación: a = a lo largo, c = a lo ancho).
     const S = city.metro?.geo;
@@ -437,10 +443,10 @@ export class StoryDirector {
         focus: P,
       },
       {
-        // La abuela: conversación frente a la tienda (plano y contraplano), y el raponazo.
+        // La abuela: conversación frente a la tienda (plano y contraplano).
         minDur: 4,
         hour: 17.7,
-        lines: ['intro-03', 'intro-04', 'intro-05', 'intro-06', 'intro-07', 'intro-08', 'intro-09'],
+        lines: robo ? ['intro-03', 'intro-04', 'intro-05', 'intro-06', 'intro-07'] : ['intro-03', 'intro-04', 'intro-05', 'intro-06', 'intro-07', 'intro-08', 'intro-09'],
         actor: { from: walkB, to: stand, face: faceAbuela, walkDur: 2 },
         cam: (u, a, spk) => {
           const s = this.seat;
@@ -453,6 +459,7 @@ export class StoryDirector {
         focus: P,
       },
     ];
+    if (robo) shots.push(...this._robo(robo, { stand }));
     this.preload(shots.flatMap((s) => s.lines ?? []));
     this._run(shots, {
       title: chapterCard(CHAPTERS[0]),
@@ -462,6 +469,106 @@ export class StoryDirector {
         this.offerRaponazo();
       },
     });
+  }
+
+  /** Arma la moto del raponazo (escondida hasta su toma); null si no se puede. */
+  _nuevaMoto(stand) {
+    this._soltarMoto();
+    this._golpe = false;
+    try {
+      this.moto = new MotoRaponazo(this.game, { seat: this.seat, F: this.front, abuela: this.abuela, santi: stand });
+    } catch (err) {
+      console.warn('[historia] sin moto para el raponazo:', err);
+      this.moto = null;
+    }
+    return this.moto;
+  }
+
+  _soltarMoto() {
+    if (!this.moto) return;
+    this.moto.dispose();
+    this.moto = null;
+    // Sin la moto, su voz de motor se apaga.
+    this.game.audio?.updateTraffic?.([], 0);
+  }
+
+  /**
+   * Las tomas del raponazo: la moto llega por la calle (desde el lado de la
+   * abuela), el parrillero le arranca el bolso en cámara lenta (desde la
+   * calle, con sacudón) y se van mientras Santi sale detrás gritando.
+   */
+  _robo(moto, { stand }) {
+    const F = this.front;
+    const s = this.seat;
+    const gy = groundHeight(s.x, s.z);
+    const W = (u, n, y) => [s.x + F.ux * u + F.nx * n, gy + y, s.z + F.uz * u + F.nz * n];
+    const mp = () => moto.v.state;
+    const haciaMoto = yawTo(F.ux, F.uz);
+    const huida = { x: stand.x - F.ux * 4.5, z: stand.z - F.uz * 4.5 };
+    const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    return [
+      {
+        // Se oye el motor: Santi voltea y la moto viene por la calle, de frente.
+        cut: true,
+        minDur: 1.2,
+        maxDur: 6,
+        hour: 17.75,
+        onStart: () => moto.start(),
+        done: () => moto.alBolso < RAPONAZO.lentoAntes + 1.5,
+        actor: { from: stand, to: stand, face: haciaMoto, walkDur: 0.1 },
+        cam: (u) => {
+          const m = mp();
+          // Por encima del hombro de la abuela, mirando calle arriba.
+          const pos = W(-0.95 + u * 0.15, 0.6, 1.4);
+          return { pos, look: mix([m.x, m.y + 1.0, m.z], W(0, 0.3, 0.95), 0.18) };
+        },
+        focus: s,
+      },
+      {
+        // El arrebato, en cámara lenta, desde la calle.
+        cut: true,
+        minDur: 1.5,
+        maxDur: 10,
+        slow: () => moto.lento,
+        done: () => moto.alBolso < -RAPONAZO.lentoDespues,
+        tick: () => {
+          if (moto.grabbed && !this._golpe) {
+            this._golpe = true;
+            this.shake(0.9);
+            this.game.audio?.hit?.({ x: s.x, y: gy + 1, z: s.z }, true);
+          }
+        },
+        actor: { from: stand, to: stand, face: haciaMoto, walkDur: 0.1 },
+        cam: (u) => {
+          const m = mp();
+          const pos = W(1.7 - u * 1.1, 5.2, 0.95);
+          return { pos, look: mix(W(0, 0.4, 0.85), [m.x, m.y + 0.95, m.z], 0.45) };
+        },
+        focus: s,
+      },
+      {
+        // Se van: Santi sale detrás, gritando; la abuela se lamenta.
+        cut: true,
+        minDur: 3,
+        title: '¡RAPONAZO!',
+        titleClass: 'golpe',
+        titleDur: 1.4,
+        lines: ['intro-08', 'intro-09'],
+        actor: { from: stand, to: huida, speed: 4.2, face: yawTo(-F.ux, -F.uz) },
+        cam: (u, a) => {
+          const m = mp();
+          const lejos = !moto.v.view.group.visible;
+          const look = lejos ? [a.x - F.ux * 20, a.y + 1.3, a.z - F.uz * 20] : [m.x, m.y + 1.1, m.z];
+          return { pos: [a.x + F.ux * 3.4 + F.nx * 0.9, a.y + 1.75, a.z + F.uz * 3.4 + F.nz * 0.9], look: mix([a.x, a.y + 1.4, a.z], look, 0.8) };
+        },
+        focus: s,
+      },
+    ];
+  }
+
+  /** Sacudón de cámara (se apaga solo). */
+  shake(k = 0.6) {
+    if (this.cinematic) this.cinematic.shake = Math.max(this.cinematic.shake ?? 0, k);
   }
 
   /** Escena final del capítulo, frente a la tienda de la abuela. */
@@ -523,10 +630,13 @@ export class StoryDirector {
     c.t = 0;
     c.lineIdx = 0;
     c.speech = null;
+    c.titleOff = false;
     const shot = c.shots[c.i];
     if (!shot) return this._end();
     if (shot.hour !== undefined && !this._keepTime) g.env.setTime(shot.hour);
+    this.titleEl?.classList.toggle('golpe', shot.titleClass === 'golpe');
     this._title(shot.title ?? null, !!shot.title);
+    shot.onStart?.();
     if (shot.focus) {
       c.focus.x = shot.focus.x;
       c.focus.z = shot.focus.z;
@@ -540,10 +650,21 @@ export class StoryDirector {
     const c = this.cinematic;
     const g = this.game;
     this._tickSpeech(dt);
-    this._placeAbuela(dt);
-    if (c.ending) return this._updateEnding(dt);
+    if (c.ending) {
+      this.timeScale = 1;
+      this._placeAbuela(dt);
+      return this._updateEnding(dt);
+    }
     if (a.pause || a.jump || a.interact) return this._skip();
     const shot = c.shots[c.i];
+    // Cámara lenta (el raponazo): los actores y la moto van más despacio; la
+    // cámara, los diálogos y el reloj de la toma, no.
+    const ts = shot.slow ? Math.max(0.05, shot.slow()) : 1;
+    this.timeScale = ts;
+    const sdt = dt * ts;
+    this._placeAbuela(sdt);
+    this.moto?.update(sdt, g.env?.night ?? 0);
+    shot.tick?.(c);
     c.t += dt;
     // Actor: el jugador camina de `from` a `to` (o se queda quieto).
     const rig = g.player.rig;
@@ -580,7 +701,7 @@ export class StoryDirector {
       c.ay = ay;
       rig.root.position.set(ax, ay, az);
       rig.root.rotation.y = yaw;
-      rig.animate(dt, { speed, onGround: true, aimPitch: 0 });
+      rig.animate(sdt, { speed, onGround: true, aimPitch: 0 });
     }
     const actor = { x: ax, y: act ? c.ay : groundHeight(ax, az), z: az };
     // Diálogo: una línea tras otra, con una pausa corta.
@@ -609,17 +730,38 @@ export class StoryDirector {
     const cam = shot.cam(u, actor, talking);
     g.camera.position.set(cam.pos[0], cam.pos[1], cam.pos[2]);
     g.camera.lookAt(cam.look[0], cam.look[1], cam.look[2]);
+    if (c.shake > 0.002) {
+      // Sacudón: unas oscilaciones rápidas que se apagan.
+      c.shakeT = (c.shakeT ?? 0) + dt;
+      const k = c.shake * 0.07;
+      const t = c.shakeT;
+      g.camera.position.x += Math.sin(t * 47) * k;
+      g.camera.position.y += Math.sin(t * 61 + 1.3) * k * 0.7;
+      g.camera.position.z += Math.sin(t * 53 + 2.1) * k;
+      g.camera.rotateZ(Math.sin(t * 39) * c.shake * 0.02);
+      c.shake *= Math.exp(-4.5 * dt);
+    }
+    if (shot.titleDur !== undefined && c.t >= shot.titleDur && !c.titleOff) {
+      c.titleOff = true;
+      this._title(null, false);
+    }
     g.camRig.pos.copy(g.camera.position);
     // Fundidos al entrar y al salir de cada toma.
-    const fin = shot.dur !== undefined ? c.t >= shot.dur : c.t >= (shot.minDur ?? 0) && linesDone;
+    let fin = shot.dur !== undefined ? c.t >= shot.dur : c.t >= (shot.minDur ?? 0) && linesDone;
+    if (shot.done) fin = (fin && shot.done(c)) || c.t >= (shot.maxDur ?? 30);
     c.out = fin ? (c.out ?? 0) + dt : 0;
-    g.setFade(Math.max(1 - c.t / 0.6, c.out / 0.6));
-    if (fin && c.out >= 0.6) {
+    // (Las tomas con `cut` entran por corte seco, sin pasar por negro.)
+    const outLen = c.shots[c.i + 1]?.cut ? 0 : 0.6;
+    g.setFade(Math.max(shot.cut ? 0 : 1 - c.t / 0.6, outLen ? c.out / outLen : 0));
+    if (fin && c.out >= outLen) {
       if (shot.title) this._title(null, false);
       this._nextShot();
     }
     c.focus.y = actor.y;
     g.audio.listener = { x: g.camera.position.x, y: g.camera.position.y, z: g.camera.position.z };
+    // El motor de la moto del raponazo (con su Doppler al pasar). Al final de
+    // la calle ya no se ve: se le pasa la lista vacía para callar su voz.
+    if (this.moto?.started) g.audio.updateTraffic?.(this.moto.s < this.moto.ruta.length ? [this.moto.v] : [], dt);
   }
 
   _skip() {
@@ -636,6 +778,10 @@ export class StoryDirector {
     // Tarjeta de título sobre negro y luego el juego.
     c.ending = { t: 0 };
     this.stopSpeaking();
+    this.timeScale = 1;
+    this._golpe = false;
+    this._soltarMoto();
+    this.titleEl?.classList.remove('golpe');
     g.setFade(1);
     this._title(c.opts.title, true);
     if (e) {

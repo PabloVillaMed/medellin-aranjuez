@@ -1824,6 +1824,28 @@ body.menu-open .menu-main-panel .menu-buttons button:not(.hidden) {
   color: #d8d2c4;
   letter-spacing: 0.2em;
 }
+/* El golpe del raponazo: entra de una, en rojo, con un sacudón. */
+#cine-title.golpe {
+  color: #ff3b2f;
+  letter-spacing: 0.16em;
+  transition: opacity 0.12s linear;
+}
+#cine-title.golpe.show {
+  animation: cine-golpe 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes cine-golpe {
+  0% {
+    transform: translateY(-50%) scale(1.7);
+    filter: blur(8px);
+  }
+  55% {
+    transform: translateY(-50%) scale(0.95);
+    filter: none;
+  }
+  100% {
+    transform: translateY(-50%) scale(1);
+  }
+}
 #cine .cine-skip {
   position: absolute;
   right: 2.2em;

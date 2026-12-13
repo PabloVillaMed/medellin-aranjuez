@@ -889,7 +889,8 @@ export class Game {
     // Cinemática de la historia: la cámara y los actores los mueve el director.
     if (this.storyDir.cinematic) {
       this.storyDir.updateCinematic(realDt, a);
-      this.world.update(dt, this.storyDir.cinematic?.focus ?? p);
+      // (En cámara lenta, el barrio también va despacio.)
+      this.world.update(dt * (this.storyDir.timeScale ?? 1), this.storyDir.cinematic?.focus ?? p);
       return;
     }
     this.stats.playTime += realDt;
