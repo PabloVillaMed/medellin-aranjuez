@@ -19,6 +19,10 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GATO, PERRO, bordeEn, loft, mover, suavizar } from './animalModels.js';
+
+/** Modelos por secciones (perro y gato); la rata sigue con formas sueltas. */
+export const ANIMAL_MODELS = { perro: PERRO, gato: GATO };
 
 // ------------------------------------------------------------------ ajustes
 /** Cuánto se nota el grano del pelo (0 nada; se apaga solo de lejos para que no titile). */
@@ -207,8 +211,51 @@ function tail(pts, r) {
   return [g, tip];
 }
 
+/** Perro o gato modelado por secciones (ver animalModels.js), con las mismas piezas y articulaciones. */
+function modeledGeometry(kind) {
+  const s = ANIMAL_SHAPES[kind];
+  const M = ANIMAL_MODELS[kind];
+  const pieces = [];
+  const zF = s.len * 0.33;
+  const zB = -s.len * 0.33;
+  const neck = headFrame(s).neck;
+  pieces.push(piece(loft(suavizar(M.tronco, 2), 18), BODY, [0, 0, 0]));
+  const cabeza = suavizar(M.cabeza, 2);
+  pieces.push(piece(loft(cabeza, 16), HEAD, neck));
+  pieces.push(piece(loft(suavizar(M.quijada, 2), 10), HEAD, neck, 0.9));
+  const [nx, ny, nz, nw, nh, nl] = M.nariz;
+  pieces.push(piece(caja(nx, ny, nz, nw, nh, nl, 2.6, 10, 6), HEAD, neck, 1, NOSE));
+  const o = M.ojos;
+  // Ojos a ras del cráneo (asoman un poco), almendrados y mirando adelante y afuera.
+  const ox = bordeEn(cabeza, o.y, o.z) - o.r * 0.35;
+  for (const k of [-1, 1]) {
+    const eye = blob(0, 0, 0, o.r * 0.75, o.r * 0.7, o.r, 10, 6);
+    eye.rotateY(k * (o.giro ?? 0.9));
+    eye.translate(k * ox, o.y, o.z);
+    pieces.push(piece(eye, HEAD, neck, 1, EYE));
+  }
+  // Orejas: hojas delgadas; por dentro, más oscuras (sombra de la hoja).
+  for (const k of [-1, 1]) pieces.push(piece(loft(suavizar(mover(M.oreja, [0, 0, 0], k < 0), 2), 10), HEAD, neck, kind === 'gato' ? 0.92 : 0.85));
+  for (const g of tail(s.tail, s.tailR)) pieces.push(piece(g, TAIL, s.tail[0], 0.95));
+  const p = M.pie;
+  for (const [z, part, secs] of [[zF, FRONT, M.delantera], [zB, BACK, M.trasera]]) {
+    for (const k of [-1, 1]) {
+      const x = k * s.r[0] * 0.55;
+      const pivot = [x, s.leg, z];
+      pieces.push(piece(loft(suavizar(mover(secs, [x, 0, z]), 2), 10), part, pivot, 0.96));
+      // Pie: almohadillas redondeadas y dedos marcados (dos lóbulos adelante).
+      pieces.push(piece(caja(x, p.h * 0.55, z + p.z, p.w, p.h * 0.6, p.l, 2.6, 10, 6), part, pivot, 0.9));
+      for (const d of [-1, 1]) pieces.push(piece(blob(x + d * p.w * 0.38, p.h * 0.5, z + p.z + p.l * 0.6, p.w * 0.45, p.h * 0.5, p.l * 0.38, 8, 5), part, pivot, 0.88));
+    }
+  }
+  const g = mergeGeometries(pieces);
+  g.computeBoundingSphere();
+  return g;
+}
+
 /** Geometría de un animal de la especie `kind`. */
 export function animalGeometry(kind) {
+  if (ANIMAL_MODELS[kind]) return modeledGeometry(kind);
   const s = ANIMAL_SHAPES[kind];
   const rat = kind === 'rata';
   const pieces = [];
@@ -500,6 +547,7 @@ export class AnimalRenderer {
       geo.setAttribute('aState', st);
       attrs.aState = st;
       const h = headFrame(s);
+      const ch = ANIMAL_MODELS[kind]?.coatHead ?? [h.y, h.z, h.hz, h.hy];
       const uniforms = {
         uAnimalTime: this.uTime,
         uShoulder: { value: new THREE.Vector3(0, s.leg, s.len * 0.33) },
@@ -508,7 +556,7 @@ export class AnimalRenderer {
         uDeadLegs: { value: new THREE.Vector4(DEAD_LEG_SPREAD[0], DEAD_LEG_SPREAD[1], DEAD_LEG_DROOP, DEAD_ROLL) },
         uLimp: { value: new THREE.Vector2(LIMP_SWING, LIMP_LIFT) },
         uCoatShape: { value: new THREE.Vector4(s.y, s.r[1], s.len, KINDS.indexOf(kind)) }, // w: especie (0 perro)
-        uCoatHead: { value: new THREE.Vector4(h.y, h.z, h.hz, h.hy) },
+        uCoatHead: { value: new THREE.Vector4(...ch) },
         uGrain: { value: new THREE.Vector3(...s.grain) },
         uFur: { value: new THREE.Vector2(FUR_GRAIN, BELLY_LIGHT) },
         uSkinCol: { value: lin(s.skin) },
