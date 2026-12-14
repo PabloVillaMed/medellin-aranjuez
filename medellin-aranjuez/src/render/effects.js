@@ -682,6 +682,11 @@ export class Effects {
   /** Marcador vertical (haz de luz) para objetivos y tiendas. */
   setMarker(id, pos, color = 0xffd200, height = 3.5) {
     let m = this.markers.get(id);
+    // Mismo id con otro color o alto (p. ej. la misión de la historia, verde, que se acepta y pasa a dorada): se rearma.
+    if (m && m.key !== `${color}:${height}`) {
+      this.removeMarker(id);
+      m = null;
+    }
     if (!m) {
       const group = new THREE.Group();
       // Geometrías y materiales compartidos por altura y color.
@@ -708,7 +713,7 @@ export class Effects {
       arrow.position.y = height + 0.8;
       group.add(beam, ring, arrow);
       this.scene.add(group);
-      m = { group, arrow };
+      m = { group, arrow, key };
       this.markers.set(id, m);
     }
     m.group.position.copy(pos);

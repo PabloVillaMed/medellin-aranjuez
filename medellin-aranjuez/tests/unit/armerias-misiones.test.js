@@ -22,3 +22,18 @@ describe('armerías y misiones en el mapa', () => {
     for (const a of arms) expect(Math.hypot(a.x - taller.x, a.z - taller.z)).toBeGreaterThan(5);
   });
 });
+
+describe('marcador que cambia de color', () => {
+  it('la misión verde aceptada pasa a dorada (se rearma el marcador)', async () => {
+    const THREE = await import('three');
+    const { Effects } = await import('../../src/render/effects.js');
+    // Solo los marcadores (el constructor completo pide un canvas del navegador).
+    const fx = Object.assign(Object.create(Effects.prototype), { scene: new THREE.Scene(), markers: new Map() });
+    const p = new THREE.Vector3(1, 0, 2);
+    const verde = fx.setMarker('mission', p, 0x5fd068);
+    const dorado = fx.setMarker('mission', p, 0xffd200);
+    expect(dorado).not.toBe(verde);
+    expect(dorado.group.children[1].material.color.getHex()).toBe(0xffd200);
+    expect(fx.setMarker('mission', p, 0xffd200)).toBe(dorado);
+  });
+});
