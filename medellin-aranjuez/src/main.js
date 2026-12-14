@@ -387,6 +387,10 @@ function loadSettingsUi() {
   $('set-dynres').checked = s.dynamicRes !== false;
   $('set-bright').value = s.brightness ?? 1;
   $('set-bright-val').textContent = `${Math.round((s.brightness ?? 1) * 100)} %`;
+  $('set-nbright').value = s.nightBrightness ?? 1.4;
+  $('set-aim').value = s.aimAssist ?? 0.5;
+  $('set-aim-val').textContent = `${Math.round((s.aimAssist ?? 0.5) * 100)} %`;
+  $('set-nbright-val').textContent = `${Math.round((s.nightBrightness ?? 1.4) * 100)} %`;
   $('set-vehview').value = s.vehicleView ?? 'cerca';
   $('set-smooth').value = s.camSmoothing ?? 0.5;
   $('set-smooth-val').textContent = `${Math.round((s.camSmoothing ?? 0.5) * 100)} %`;
@@ -441,11 +445,18 @@ function applySettings() {
   s.dynamicRes = $('set-dynres').checked;
   s.brightness = +$('set-bright').value;
   $('set-bright-val').textContent = `${Math.round(s.brightness * 100)} %`;
+  s.nightBrightness = +$('set-nbright').value;
+  s.aimAssist = +$('set-aim').value;
+  $('set-aim-val').textContent = `${Math.round(s.aimAssist * 100)} %`;
+  $('set-nbright-val').textContent = `${Math.round(s.nightBrightness * 100)} %`;
   s.vehicleView = $('set-vehview').value;
   s.camSmoothing = +$('set-smooth').value;
   $('set-smooth-val').textContent = `${Math.round(s.camSmoothing * 100)} %`;
   game.applyCameraSettings();
-  if (game.env) game.env.brightness = s.brightness;
+  if (game.env) {
+    game.env.brightness = s.brightness;
+    game.env.nightBrightness = s.nightBrightness;
+  }
   game.setDynamicResolution(s.dynamicRes);
   game.input.sensitivity = s.sensitivity;
   game.input.invertY = s.invertY;
@@ -455,7 +466,7 @@ function applySettings() {
   game.hud.showFps(s.showFps);
   saveSettings(s);
 }
-for (const id of ['set-quality', 'set-sens', 'set-vol', 'set-music', 'set-fov', 'set-invert', 'set-fps', 'set-subs', 'set-dynres', 'set-bright', 'set-vehview', 'set-smooth']) $(id).addEventListener('input', applySettings);
+for (const id of ['set-quality', 'set-sens', 'set-vol', 'set-music', 'set-fov', 'set-invert', 'set-fps', 'set-subs', 'set-dynres', 'set-bright', 'set-nbright', 'set-aim', 'set-vehview', 'set-smooth']) $(id).addEventListener('input', applySettings);
 
 // ---------------------------------------------------------------- navegación con teclado y mando
 function visibleButtons() {
