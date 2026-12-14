@@ -67,6 +67,7 @@ import { Boarding, BOARD_SETTLE, BOARD_SETTLE_MAX } from './boarding.js';
 import { playerStyle, purchaseGestures, EMOTES, nextEmote } from '../sim/animSelect.js';
 import { Hud } from '../ui/hud.js';
 import { WeaponWheel } from '../ui/weaponWheel.js';
+import { GrabadorMenu, puedeGrabar } from '../ui/grabacionCarga.js';
 import { buildWarmupSamples, pinPrograms, revealHidden } from '../render/warmupSamples.js';
 import { autoQuality, defaultQuality, gpuClass, probeGpuName, qualityStepDown } from '../web/platform.js';
 import { SAVE_KEY, aplicarRescate, escribirPartida, esDeVersionNueva, leerPartida, nuevaPartida, recuperarRescate, rescatePendiente } from './guardado.js';
@@ -76,7 +77,7 @@ import { MONEDA, PLATA_DESCUBRIR, PRECIO_BOTIQUIN, PRECIO_CHALECO, PRECIO_HOSPIT
 import pkg from '../../package.json';
 
 // Tomas del menú principal (relativas al punto de interés, en metros; y sobre el suelo).
-const MENU_SHOTS = [
+export const MENU_SHOTS = [
   { poi: 'parque', title: 'Parque de Aranjuez', sub: 'Calle 92 · la iglesia San Nicolás al lado', from: [95, 48, 55], to: [45, 34, -80], look: [0, 4, 0] },
   { poi: 'moravia', title: 'Morro de Moravia', sub: 'De basurero a jardín comunitario', from: [-90, 45, 70], to: [70, 58, 95], look: [0, 12, 0] },
   { poi: 'metro', title: 'Estación Caribe', sub: 'Línea A del Metro · río Medellín', from: [45, 24, 75], to: [-5, 28, 100], look: [-60, 6, 0] },
@@ -784,6 +785,8 @@ export class Game {
       }
       this.comercios?.updateShopCam(realDt);
     }
+    // Grabación del fondo del menú para la pantalla de carga: para al salir del menú.
+    this.grabador?.update(this.state === 'menu', typeof document === 'undefined' || document.visibilityState !== 'hidden');
     // La música corre en tiempo real (el <audio> no se frena con el juego).
     this.radio.update(Math.min(Math.max(realDt, 0), 2));
     const focus = (this._focus ??= new THREE.Vector3());
@@ -840,6 +843,7 @@ export class Game {
     if (this._menuShot !== k) {
       this._menuShot = k;
       this.onMenuShot?.(shot, c);
+      this.grabador?.toma(k);
     }
     const e = t * t * (3 - 2 * t);
     const g = groundHeight(c.x, c.z);
@@ -852,6 +856,17 @@ export class Game {
     this.setFade(this.menuT < 1.2 ? Math.max(fade, 1 - this.menuT / 1.2) : fade);
     // La ciudad sigue viva en el fondo del menú.
     this.world.update(dt, { x: c.x, y: 0, z: c.z, inVehicle: false, speed: 0, dead: false });
+  }
+
+  /**
+   * Pantalla de carga (ui/grabacionCarga.js): si no hay grabación del fondo
+   * del menú, o es de otra versión, se graba la próxima vuelta del menú.
+   */
+  prepararGrabacion(existente) {
+    if (this.opts.autotest || this.grabador) return;
+    if (existente && existente.version === pkg.version) return;
+    if (!puedeGrabar(this.canvas, this.qualityKey)) return;
+    this.grabador = new GrabadorMenu(this.canvas, pkg.version);
   }
 
   /** Opacidad del velo negro de transiciones (0 = nada). */
