@@ -131,9 +131,32 @@ describe('moto del jugador: dirección', () => {
     const mid = lat(12);
     const fast = lat(24);
     expect(slow.radius).toBeLessThan(3.5); // a 18 km/h da la vuelta en una calle
-    expect(mid.g).toBeLessThanOrEqual(MOTO_STEER.latLow + 0.02);
+    expect(mid.g).toBeLessThanOrEqual(MOTO_STEER.latLow * MOTO_STEER.giroExtra + 0.02);
     expect(fast.g).toBeLessThan(mid.g);
-    expect(fast.g).toBeCloseTo(MOTO_STEER.latHigh, 1);
+    expect(fast.g).toBeCloseTo(MOTO_STEER.latHigh * MOTO_STEER.giroExtra, 1);
     expect(fast.radius).toBeLessThan(80); // todavía dobla en una avenida
+  });
+
+  it('v3.18.1: gira hasta 10 % más con la tecla, y se inclina igual que antes', () => {
+    const medir = (V, extra) => {
+      const antes = MOTO_STEER.giroExtra;
+      MOTO_STEER.giroExtra = extra;
+      try {
+        const { m, env } = rolling(V);
+        const h = hold(m, env, V, 1, 60);
+        return { yaw: Math.abs(m.yawRate), lean: Math.max(...h.map((q) => Math.abs(q.lean))) };
+      } finally {
+        MOTO_STEER.giroExtra = antes;
+      }
+    };
+    expect(MOTO_STEER.giroExtra).toBeGreaterThan(1);
+    expect(MOTO_STEER.giroExtra).toBeLessThanOrEqual(1.1);
+    for (const V of [12, 24]) {
+      const viejo = medir(V, 1);
+      const nuevo = medir(V, MOTO_STEER.giroExtra);
+      expect(nuevo.yaw / viejo.yaw).toBeGreaterThan(1.04);
+      expect(nuevo.yaw / viejo.yaw).toBeLessThanOrEqual(1.1);
+      expect(Math.abs(nuevo.lean - viejo.lean)).toBeLessThan(0.01);
+    }
   });
 });
