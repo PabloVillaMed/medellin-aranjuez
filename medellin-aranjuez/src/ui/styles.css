@@ -2215,6 +2215,38 @@ body.menu-open .menu-main-panel .menu-buttons button:not(.hidden) {
   opacity: 1;
   animation: paneo 9s linear forwards;
 }
+/* La ciudad en movimiento (ui/grabacionCarga.js): la grabación del fondo del
+   menú entra sobre las fotos y se acerca muy despacio; en cada corte, un
+   fundido corto a negro (.cine-corte). */
+.cine-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  animation: acercar 24s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+.cine.en-vivo .cine-video {
+  opacity: 1;
+}
+@keyframes acercar {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.09);
+  }
+}
+.cine-corte {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
 /* Cada toma se acerca o se corre un poco: el sentido lo pone data-paneo. */
 @keyframes paneo {
   from {
@@ -2436,7 +2468,8 @@ body.menu-open .menu-main-panel .menu-buttons button:not(.hidden) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cine-toma.activa {
+  .cine-toma.activa,
+  .cine-video {
     animation: none;
   }
   .cine-barra,

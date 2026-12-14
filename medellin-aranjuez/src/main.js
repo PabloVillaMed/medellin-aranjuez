@@ -8,7 +8,8 @@ import '@fontsource/barlow-condensed/latin-400.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
-import { Game, loadRescue, loadSave, recoverSave, saveSettings } from './game/Game.js';
+import { Game, MENU_SHOTS, loadRescue, loadSave, recoverSave, saveSettings } from './game/Game.js';
+import { leerGrabacion, momento } from './ui/grabacionCarga.js';
 import { LINE_ICONS, ropaIconHtml, weaponIconHtml } from './ui/icons.js';
 import { creditsHtml } from './ui/credits.js';
 import { installTouchControls } from './ui/touchControls.js';
@@ -579,7 +580,7 @@ const pintarToma = (el, i) => {
 let toma = 0;
 if (cine?.firstElementChild) pintarToma(cine.firstElementChild, 0);
 bajar(1);
-const tomaTimer = setInterval(() => {
+let tomaTimer = setInterval(() => {
   if (!cine || !lugar) return;
   const sig = (toma + 1) % TOMAS.length;
   const foto = bajar(sig);
@@ -603,9 +604,82 @@ const tomaTimer = setInterval(() => {
   }, 650);
 }, 6500);
 
+// Si el juego ya grabó el fondo del menú (ui/grabacionCarga.js), la carga es
+// esa grabación: la ciudad en movimiento, con el lugar de cada toma y un
+// fundido en cada corte. Hasta que arranca, siguen las fotos.
+const grabacionLeida = leerGrabacion();
+let cineVivo = null;
+grabacionLeida.then((g) => {
+  if (!g || !cine || !lugar || !document.getElementById('boot')) return;
+  const url = URL.createObjectURL(g.blob);
+  const v = document.createElement('video');
+  v.className = 'cine-video';
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.src = url;
+  const corte = document.createElement('div');
+  corte.className = 'cine-corte';
+  cine.after(corte);
+  cineVivo = { url, v, corte, k: -1, raf: 0 };
+  const quitar = () => {
+    cancelAnimationFrame(cineVivo?.raf ?? 0);
+    v.remove();
+    corte.remove();
+    cine.classList.remove('en-vivo');
+    URL.revokeObjectURL(url);
+    cineVivo = null;
+  };
+  v.addEventListener('error', quitar, { once: true });
+  v.addEventListener('ended', () => {
+    v.currentTime = 0;
+    v.play().catch(() => {});
+  });
+  v.addEventListener(
+    'playing',
+    () => {
+      clearInterval(tomaTimer);
+      tomaTimer = null;
+      cine.classList.add('en-vivo');
+      const paso = () => {
+        if (!cineVivo) return;
+        const m = momento(v.currentTime, g.cortes, g.tomas);
+        if (v.currentTime >= m.largo - 0.04) v.currentTime = 0;
+        corte.style.opacity = m.velo.toFixed(3);
+        if (m.k !== cineVivo.k) {
+          const primera = cineVivo.k < 0;
+          cineVivo.k = m.k;
+          const shot = MENU_SHOTS[m.toma];
+          if (shot) {
+            const poner = () => {
+              lugar.firstElementChild.textContent = shot.title;
+              lugar.lastElementChild.textContent = shot.sub;
+              lugar.classList.remove('fuera');
+            };
+            lugar.classList.add('fuera');
+            if (primera) poner();
+            else setTimeout(poner, 650);
+          }
+        }
+        cineVivo.raf = requestAnimationFrame(paso);
+      };
+      paso();
+    },
+    { once: true },
+  );
+  cine.appendChild(v);
+  v.play().catch(quitar);
+});
+
 function finishBoot() {
   clearInterval(tipTimer);
   clearInterval(tomaTimer);
+  if (cineVivo) {
+    const { url } = cineVivo;
+    cancelAnimationFrame(cineVivo.raf);
+    cineVivo = null;
+    setTimeout(() => URL.revokeObjectURL(url), 1300);
+  }
   $('boot').classList.add('done');
   setTimeout(() => $('boot').remove(), 1200);
 }
@@ -664,6 +738,8 @@ game
       game.touch = null;
     }
     refreshMenu();
+    // Sin grabación de la ciudad para la carga (o de otra versión): se graba en el menú.
+    grabacionLeida.then((g) => game.prepararGrabacion(g)).catch(() => {});
     if (autotest) {
       finishBoot();
       hideOverlays();
