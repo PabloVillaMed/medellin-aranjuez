@@ -353,7 +353,7 @@ export class CameraRig {
       this.yaw = wrapAngle(this.yaw - ctx.lookX);
       // (En primera persona a pie, el tope propio: el cuello se dobla y los ojos no se meten al cuerpo.)
       const fpLook = !ctx.inVehicle && this.footViewName === 'primera';
-      this.pitch = clamp(this.pitch - ctx.lookY - this.recoil, fpLook ? FP_PITCH_MIN : -1.25, fpLook ? FP_PITCH_MAX : 0.9);
+      this.pitch = clamp(this.pitch - ctx.lookY, fpLook ? FP_PITCH_MIN : -1.25, fpLook ? FP_PITCH_MAX : 0.9);
     }
     this.recoil = damp(this.recoil, 0, 18, dt);
     if (hasLook) this.idleLook = 0;
@@ -471,9 +471,12 @@ export class CameraRig {
     }
 
     const yaw = ctx.lookBehind && ctx.inVehicle ? this.yaw + Math.PI : this.yaw;
-    const cp = Math.cos(this.pitch);
+    // El retroceso sube la mira un instante y vuelve solo (no se suma a la
+    // mira del jugador: antes la iba bajando tiro a tiro).
+    const pv = this.pitch + this.recoil;
+    const cp = Math.cos(pv);
     const fx = -Math.sin(yaw) * cp;
-    const fy = Math.sin(this.pitch);
+    const fy = Math.sin(pv);
     const fz = -Math.cos(yaw) * cp;
     const rx = Math.cos(yaw);
     const rz = -Math.sin(yaw);

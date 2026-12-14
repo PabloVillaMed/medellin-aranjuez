@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { RETROCESO } from '../../src/game/combat.js';
 import { CameraRig, FP_NEAR, VEHICLE_VIEWS, footCamera, footViews, smoothingFactor, vehicleCamera } from '../../src/game/cameraRig.js';
 import { groundHeight } from '../../src/sim/terrain.js';
 
@@ -118,6 +119,38 @@ describe('CameraRig', () => {
     expect(p.x).toBeGreaterThanOrEqual(1.85 - 1e-6);
     rig.setFirstPerson(false);
     expect(rig.footViewName).toBe('normal');
+  });
+
+  it('el retroceso sube la mira un instante y no la va bajando tiro a tiro', () => {
+    const cam = new THREE.PerspectiveCamera(65, 1.6, 0.1, 500);
+    const rig = new CameraRig(cam, wall);
+    run(rig, ctx({ aiming: true }), 30);
+    const pitch0 = rig.pitch;
+    const dir = new THREE.Vector3();
+    cam.getWorldDirection(dir);
+    const y0 = dir.y;
+    // Una ráfaga larga del subfusil (13 tiros por segundo, 2 s).
+    let maxY = y0;
+    for (let i = 0; i < 120; i++) {
+      if (i % 5 === 0) rig.kick(RETROCESO.smg);
+      rig.update(1 / 60, ctx({ aiming: true }));
+      cam.getWorldDirection(dir);
+      maxY = Math.max(maxY, dir.y);
+    }
+    expect(rig.pitch).toBeCloseTo(pitch0, 6);
+    // Casi nada: menos de un cuarto de grado arriba en plena ráfaga.
+    expect(maxY - y0).toBeLessThan(0.005);
+    run(rig, ctx({ aiming: true }), 60);
+    cam.getWorldDirection(dir);
+    expect(dir.y).toBeCloseTo(y0, 4);
+    // La escopeta sí patea, pero hacia arriba y vuelve.
+    rig.kick(RETROCESO.shotgun);
+    rig.update(1 / 60, ctx({ aiming: true }));
+    cam.getWorldDirection(dir);
+    expect(dir.y).toBeGreaterThan(y0 + 0.01);
+    run(rig, ctx({ aiming: true }), 60);
+    cam.getWorldDirection(dir);
+    expect(dir.y).toBeCloseTo(y0, 3);
   });
 
   it('primera persona: plano cercano corto, el arma sube a la mira, cabecea, patea y se recoge contra la pared', () => {

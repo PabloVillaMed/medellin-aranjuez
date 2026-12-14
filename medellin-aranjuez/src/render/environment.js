@@ -28,6 +28,14 @@ const FOG_NOCHE = new THREE.Color(0x232833); // bruma gris azulada con algo del 
 const _fog = new THREE.Color();
 const LUNA_OFFSET = new THREE.Vector3(-100, 220, 60);
 
+/**
+ * Exposición del render: la de la hora (día, noche) por el brillo del
+ * jugador y, a medida que oscurece, por el brillo de noche (de fábrica 140%).
+ */
+export function exposicion(dayF, night, brillo = 1, brilloNoche = 1) {
+  return (0.62 + 0.28 * dayF + 0.6 * night) * brillo * (1 + (brilloNoche - 1) * night);
+}
+
 export class Environment {
   constructor(renderer, scene, quality) {
     this.renderer = renderer;
@@ -37,6 +45,7 @@ export class Environment {
     this.timeScale = 60; // 1 minuto real = 1 hora de juego
     this.paused = false;
     this.brightness = 1; // ajuste del jugador (multiplica la exposición)
+    this.nightBrightness = 1; // y el de la noche (se suma a medida que oscurece)
 
     // Nubosidad del día (cambia un poco de un día al otro, ver sim/sky.js cloudCover).
     this.day = 0.5;
@@ -188,7 +197,7 @@ export class Environment {
     sky.cirrus = cirrus;
     sky.dt = dt;
     this.skyDome.update(sky);
-    this.renderer.toneMappingExposure = (0.62 + 0.28 * dayF + 0.6 * this.night) * this.brightness;
+    this.renderer.toneMappingExposure = exposicion(dayF, this.night, this.brightness, this.nightBrightness);
 
     // Reflejos: solo si el sol se movió de verdad (o cambió la noche); con el
     // HDRI de día no hay nada que rehacer.

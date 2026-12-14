@@ -70,6 +70,7 @@ import { buildWarmupSamples, pinPrograms, revealHidden } from '../render/warmupS
 import { autoQuality, defaultQuality, gpuClass, probeGpuName, qualityStepDown } from '../web/platform.js';
 import { SAVE_KEY, aplicarRescate, escribirPartida, esDeVersionNueva, leerPartida, nuevaPartida, recuperarRescate, rescatePendiente } from './guardado.js';
 import { CHAPTERS } from './storyLines.js';
+import { assistStep, pickAssistTarget } from '../sim/aimAssist.js';
 import pkg from '../../package.json';
 
 // Tomas del menú principal (relativas al punto de interés, en metros; y sobre el suelo).
@@ -87,7 +88,7 @@ const GPU_TIP_KEY = 'aranjuez.aviso-gpu.v1';
 /** Aviso (una vez) cuando el navegador corre en la gráfica integrada: en los portátiles con dos, Windows suele darle la integrada a Chrome. */
 export const GPU_TIP = 'Tu navegador está usando la <b>gráfica integrada</b>. Si tu equipo también tiene NVIDIA o AMD, en Windows ve a <b>Configuración › Sistema › Pantalla › Gráficos</b>, elige tu navegador, ponlo en <b>Alto rendimiento</b> y vuelve a abrirlo.';
 
-export const DEFAULT_SETTINGS = { quality: 'alta', sensitivity: 1, volume: 0.7, musicVolume: 0.8, fov: 65, invertY: false, showFps: false, dynamicRes: true, brightness: 1, fullscreen: false, subtitles: true, vehicleView: 'cerca', camSmoothing: 0.5, qualityAuto: true, qualityAutoFor: '' };
+export const DEFAULT_SETTINGS = { quality: 'alta', sensitivity: 1, volume: 0.7, musicVolume: 0.8, fov: 65, invertY: false, showFps: false, dynamicRes: true, brightness: 1, nightBrightness: 1.4, aimAssist: 0.5, fullscreen: false, subtitles: true, vehicleView: 'cerca', camSmoothing: 0.5, qualityAuto: true, qualityAutoFor: '' };
 
 function safeStorage(fn, fallback = null) {
   try {
@@ -319,6 +320,7 @@ export class Game {
     await step(0.45);
     this.env = new Environment(this.renderer, this.scene, this.quality);
     this.env.brightness = this.settings.brightness ?? 1;
+    this.env.nightBrightness = this.settings.nightBrightness ?? DEFAULT_SETTINGS.nightBrightness;
     this.horizon = new Horizon(this.scene, this.quality);
     await step(0.55);
     this.cityRenderer = new CityRenderer(this.scene, this.city, this.textures, this.quality);
@@ -953,6 +955,13 @@ export class Game {
       this.updateOnFoot(dt, a);
     }
 
+    // Autoapuntado suave (sim/aimAssist.js): la mira se arrima al que tenga más cerca.
+    if (!p.vehicle && !p.dead) {
+      const d = this._aimAssist(realDt);
+      lookX -= d.dyaw;
+      lookY -= d.dpitch;
+    }
+
     // Cámara.
     const v = p.vehicle;
     // Primera persona a pie: los ojos siguen al hueso de la cabeza ya animado (cameraRig.fpEye).
@@ -1173,6 +1182,38 @@ export class Game {
     const d = (q) => (q ? Math.hypot(q.x - p.x, q.z - p.z) : Infinity);
     // En carro, con las ventanas arriba, casi no se oye la música de afuera.
     this.audio.updateAmbient(dt, { night: this.env.night, shopDist: p.inVehicle || this.radio.parlantesSonando ? Infinity : shopDist, churchDist: d(this._church), parkDist: d(this._park), hour: this.env.timeOfDay });
+  }
+
+  /**
+   * Cuánto arrima la mira este cuadro (apuntando con un arma de fuego, a pie).
+   * El blanco se escoge cada 0,12 s: el más cercano a la mira, con línea de vista.
+   */
+  _aimAssist(dt) {
+    const p = this.player;
+    const strength = this.settings.aimAssist ?? 0;
+    const w = p.inventory.current;
+    if (!p.aiming || w?.kind !== 'gun' || strength <= 0 || this.wheel.open) {
+      this._aimTarget = null;
+      return { dyaw: 0, dpitch: 0 };
+    }
+    const eye = this.camera.position;
+    const R = this.camRig;
+    const chest = (q) => ({ x: q.x, y: (q.rig?.root?.position.y ?? groundHeight(q.x, q.z)) + 1.25, z: q.z, ped: q });
+    this._aimPick = (this._aimPick ?? 0) - dt;
+    if (this._aimPick <= 0) {
+      this._aimPick = 0.12;
+      const range = Math.min(w.range ?? 60, 55);
+      const cands = [];
+      for (const q of this.world.peds) {
+        if (!q.alive || q.dama || Math.abs(q.x - p.x) > range || Math.abs(q.z - p.z) > range) continue;
+        cands.push(chest(q));
+      }
+      const t = pickAssistTarget(eye, R.yaw, R.pitch, cands, strength, range);
+      this._aimTarget = t && this.combat.lineOfSight(eye, t) ? t.ped : null;
+    }
+    const q = this._aimTarget;
+    if (!q?.alive) return { dyaw: 0, dpitch: 0 };
+    return assistStep(eye, R.yaw, R.pitch, chest(q), strength, dt);
   }
 
   /** En un derrape la cámara mira hacia donde va el carro, no hacia donde apunta. */

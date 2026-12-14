@@ -14,6 +14,11 @@ const v3 = new THREE.Vector3();
 
 /** Juegos de listas reciclados para lo que un tiro puede tocar (Combat._scene); se turnan. */
 const ESCENAS_TIRO = 4;
+/**
+ * Cuánto sube la mira (rad) con cada tiro, un instante (game/cameraRig.js
+ * kick). El subfusil casi nada: dispara seguido y se tiene que poder apuntar.
+ */
+export const RETROCESO = { shotgun: 0.03, revolver: 0.014, rifle: 0.012, pistol: 0.008, smg: 0.0015 };
 
 /**
  * Puntería de los NPC contra el jugador (ajustable). La dispersión del tiro
@@ -171,7 +176,7 @@ export class Combat {
     // Delito: disparos en público.
     this._reportShots(p.x, p.z);
     g.world.addThreat(p.x, p.z, 38 * (w.loud ?? 1));
-    g.camRig.kick(w.id === 'shotgun' ? 0.03 : w.id === 'rifle' ? 0.012 : w.id === 'revolver' ? 0.014 : 0.008);
+    g.camRig.kick(RETROCESO[w.id] ?? 0.008);
   }
 
   _reportShots(x, z) {
