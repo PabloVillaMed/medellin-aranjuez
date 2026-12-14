@@ -1022,7 +1022,8 @@ export class AnimalSim {
     if (a.mode === 'cross') {
       tx = this.px[a.crossTo];
       tz = this.pz[a.crossTo];
-      if (Math.hypot(tx - a.x, tz - a.z) < 0.9) this._endCross(a);
+      // Termina el cruce ya sobre el andén: donde es angosto (out chico), más cerca del nodo (si no, quedaba en la calzada).
+      if (Math.hypot(tx - a.x, tz - a.z) < Math.min(0.9, Math.max(0.3, this.out[a.crossTo] - 0.1))) this._endCross(a);
     } else {
       if (a.detourT <= 0 && a.mode !== 'flee' && Math.abs(a.latWant) > 5) a.latWant = SPECIES[a.kind].lane[1];
       a.lat += clamp(a.latWant - a.lat, -0.6 * dt, 0.6 * dt);

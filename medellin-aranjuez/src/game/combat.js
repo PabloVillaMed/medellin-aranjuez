@@ -370,7 +370,7 @@ export class Combat {
     const scene = this._scene(ped.mountedOn ? new Set([ped, ped.mountedOn]) : new Set([ped]));
     if (player.inVehicle) {
       // Disparar al vehículo del jugador (y, a veces, al conductor).
-      const v = player.vehicle;
+      const v = player.vehicle ?? player.pasajeroDe;
       const i = scene.vehicles.findIndex((x) => x.ref === v);
       if (i >= 0) scene.vehicles.splice(i, 1); // (la lista es reciclada: se quita en el sitio)
       scene.characters.push({ ref: player, x: player.x, y: player.y - 0.3, z: player.z });
@@ -385,7 +385,7 @@ export class Combat {
       this.damagePlayer(computeDamage(w, dist, false) * aim.damage, eye);
       g.effects.impact({ x: hit.x, y: hit.y, z: hit.z }, hit.normal, 'blood');
       if (player.inVehicle) g.audio.hit(hit); else g.audio.bulletImpact('character', hit);
-      if (player.inVehicle) player.vehicle.state.health -= 8;
+      if (player.inVehicle) (player.vehicle ?? player.pasajeroDe).state.health -= 8;
     } else {
       this._applyHit(hit, w, 'npc', muzzle);
     }

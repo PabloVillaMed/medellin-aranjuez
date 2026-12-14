@@ -181,27 +181,29 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // mundo: cambian utilería y colisión.
 // v3.21: tres armerías más al final (placeArmerias): cambian el color y el
 // aviso de tres locales y suman tres lugares; lo demás sigue igual.
+// v3.23: paraderos de poste en las calles del barrio (paraderosExtra, con su
+// propio azar, después de las franjas): cambian utilería y colisión.
 const EXPECTED = {
   4: {
-    all: '3ab4ed5c31aa80a3',
-    counts: [20400, 26106, 316],
+    all: '5588d7a6c6b779a7',
+    counts: [20400, 26167, 316],
     buildings: 'f86d81f30c551ae0',
-    props: '0a1d68f5f2dfb919',
+    props: '16990fac6b47a979',
     parkedVehicles: '20d4ee478c9b0f02',
     blocks: '0253e50735103cd2',
     pois: 'edad800f7183e775',
-    collision: '8bedecd562d65e14',
+    collision: 'b7c5bb9e2d7b4912',
     metro: '8ef5eeef08119bb0',
   },
   7: {
-    all: '83c80e6f17d70b3b',
-    counts: [20382, 26521, 323],
+    all: '10e8e48cbeeed8fe',
+    counts: [20382, 26578, 323],
     buildings: '47013c3f72f4a028',
-    props: '084cb29ccb3f6b62',
+    props: 'aca6bd4397c15c75',
     parkedVehicles: '8e9b7d531c47bcd5',
     blocks: '0253e50735103cd2',
     pois: 'fe672f74a12f0334',
-    collision: '43f9cec092f827df',
+    collision: '7d64e7003e99bf89',
     metro: '8ef5eeef08119bb0',
   },
 };

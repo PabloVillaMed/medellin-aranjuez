@@ -115,7 +115,7 @@ export class Tumbables {
     const t0 = performance.now();
     if (dt > 0) {
       const p = this.game.player;
-      const at = p.inVehicle ? p.vehicle.state : p;
+      const at = p.inVehicle ? (p.vehicle ?? p.pasajeroDe).state : p;
       this._listo = false;
       s.update(dt, at.x, at.z, this._visto);
     }

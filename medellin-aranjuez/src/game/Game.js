@@ -52,6 +52,7 @@ import { Nightlife } from './nightlife.js';
 import { Interiors } from './interiors.js';
 import { Comercios } from './comercios.js';
 import { MetroPasajeros } from './metroPasajeros.js';
+import { Transporte } from './transporte.js';
 import { comercioWarmupSample } from '../render/localInteriors.js';
 import { interiorWarmupSample } from '../render/interiorBuilder.js';
 import { ClubLife } from './clubLife.js';
@@ -155,6 +156,7 @@ class Player {
     this.armor = 0;
     this.money = 500;
     this.vehicle = null;
+    this.pasajeroDe = null; // taxi o bus en que va de pasajero (game/transporte.js)
     this.lastVehicle = null;
     this.dead = false;
     this.damageFlash = 0;
@@ -162,27 +164,32 @@ class Player {
   }
 
   get inVehicle() {
-    return !!this.vehicle;
+    return !!(this.vehicle ?? this.pasajeroDe);
+  }
+
+  /** El vehículo en que va: el que maneja o en el que va de pasajero. */
+  get _v() {
+    return this.vehicle ?? this.pasajeroDe;
   }
 
   get x() {
-    return this.vehicle ? this.vehicle.state.x : this.state.pos.x;
+    return this._v ? this._v.state.x : this.state.pos.x;
   }
 
   get y() {
-    return this.vehicle ? this.vehicle.state.y : this.state.pos.y;
+    return this._v ? this._v.state.y : this.state.pos.y;
   }
 
   get z() {
-    return this.vehicle ? this.vehicle.state.z : this.state.pos.z;
+    return this._v ? this._v.state.z : this.state.pos.z;
   }
 
   get speed() {
-    return this.vehicle ? Math.abs(this.vehicle.state.forwardSpeed) : this.state.speed;
+    return this._v ? Math.abs(this._v.state.forwardSpeed) : this.state.speed;
   }
 
   get yaw() {
-    return this.vehicle ? this.vehicle.state.heading : this.state.yaw;
+    return this._v ? this._v.state.heading : this.state.yaw;
   }
 }
 
@@ -366,6 +373,7 @@ export class Game {
     this.nightlife = new Nightlife(this); // la rumba de la 92: porteros, filas, grupos, parejas y murmullo
     this.interiors = new Interiors(this); // las discotecas de la 92 por dentro (se arman solo cerca)
     this.comercios = new Comercios(this); // tiendas, panaderías, comidas y almacenes a los que se entra (de día)
+    this.transporte = new Transporte(this); // pedir taxi y montar en bus (v3.23.0)
     this.metroPasajeros = new MetroPasajeros(this); // la gente que espera, se baja y se sube al Metroplús en la estación cercana
     this.clubLife = new ClubLife(this); // la gente de adentro: pista, barra, mesas, DJ, orquesta y meseros (solo en el local donde está el jugador)
     this.danceGame = new DanceGame(this); // bailar en la pista con E: el minijuego de ritmo
@@ -944,7 +952,7 @@ export class Game {
     if (this.companions.locked) a = this.companions.mask(a);
     if (a.camera) {
       this.camRig.cycleZoom();
-      if (this.player.inVehicle) this.hud.toast(`Cámara: ${{ cerca: 'cerca', lejos: 'lejos', capo: this.player.vehicle.type === 'moto' ? 'sobre el hombro' : 'capó' }[this.camRig.vehicleViewName]}`, 1.2, 'camara');
+      if (this.player.inVehicle) this.hud.toast(`Cámara: ${{ cerca: 'cerca', lejos: 'lejos', capo: this.player._v.type === 'moto' ? 'sobre el hombro' : 'capó' }[this.camRig.vehicleViewName]}`, 1.2, 'camara');
       else this.hud.toast(`Cámara: ${{ normal: 'normal', lejos: 'lejos', cerca: 'cerca', primera: 'primera persona' }[this.camRig.footViewName]}`, 1.2, 'camara');
     }
     if (a.shoulder && !this.player.inVehicle) {
@@ -972,10 +980,15 @@ export class Game {
       if (a.reload) p.inventory.reload();
     }
 
+    // T: hacer la parada (pedir taxi o parar la ruta que venga; game/transporte.js).
+    if (a.phone && !p.dead && !p.inVehicle) this.transporte.pedir();
+
     if (p.dead) {
       p.rig.animate(dt, { dead: true, speed: 0, onGround: true });
       this.deathTimer -= realDt;
       if (this.deathTimer <= 0) this.respawn();
+    } else if (p.pasajeroDe) {
+      this.transporte.updatePasajero(dt, a);
     } else if (p.inVehicle) {
       this.updateDriving(dt, a);
     } else {
@@ -983,14 +996,14 @@ export class Game {
     }
 
     // Autoapuntado suave (sim/aimAssist.js): la mira se arrima al que tenga más cerca.
-    if (!p.vehicle && !p.dead) {
+    if (!p.inVehicle && !p.dead) {
       const d = this._aimAssist(realDt);
       lookX -= d.dyaw;
       lookY -= d.dpitch;
     }
 
-    // Cámara.
-    const v = p.vehicle;
+    // Cámara (de pasajero, como al manejar).
+    const v = p.vehicle ?? p.pasajeroDe;
     // Primera persona a pie: los ojos siguen al hueso de la cabeza ya animado (cameraRig.fpEye).
     const fpHead = this.camRig.firstPerson && !p.dead && !v && !p.boarding && !this._aerial ? (p.rig.headWorld?.((this._fpHead ??= new THREE.Vector3())) ?? null) : null;
     this.camRig.update(realDt, {
@@ -1051,6 +1064,7 @@ export class Game {
     this.interiors.update(dt);
     this.comercios.update(dt);
     this.metroPasajeros.update(dt);
+    this.transporte.update(dt);
     this.clubLife.update(dt);
     this.danceGame.update(dt, realDt);
     this.salonSound.update(realDt);
@@ -1099,7 +1113,7 @@ export class Game {
       w.x = p.x;
       w.y = p.y;
       w.z = p.z;
-      w.speed = p.inVehicle ? Math.abs(p.vehicle.state.forwardSpeed ?? 0) : (p.state.speed ?? 0);
+      w.speed = p.inVehicle ? Math.abs(p._v.state.forwardSpeed ?? 0) : (p.state.speed ?? 0);
       w.inVehicle = p.inVehicle;
       w.dead = p.dead;
     } else {
@@ -1660,6 +1674,7 @@ export class Game {
   }
 
   respawn() {
+    this.transporte.reset(); // (nada de viajes a medias)
     this.embriaguez.t = 0; // (se le pasa del susto)
     this.embriaguez.nivel = 0;
     const p = this.player;
@@ -1837,6 +1852,7 @@ export class Game {
     }
     // E con el carro detenido junto a una dama de compañía: la invita (va antes
     // que los locales; solo atiende la tecla cuando ofrece "E para invitarla").
+    if (a.interact && !p.dead && this.transporte.interact()) return; // subirse o bajarse del taxi o del bus
     if (a.interact && !p.dead && this.storyDir.acceptOffer()) return; // el raponazo del comienzo
     if (a.interact && !p.dead && this.companions.interact()) return;
     // E junto a la barra de una discoteca: un guaro (game/interiors.js).
@@ -1860,7 +1876,7 @@ export class Game {
     if (poi.type === 'food') return `Presiona <kbd>E</kbd> para pedir en <b>${poi.name}</b>${m && !this.missions.completed.has(m.id) ? ' (tienen un encargo para vos)' : ''}.`;
     if (poi.type === 'service' && poi.menu?.length) return `Presiona <kbd>E</kbd> para ver los planes de <b>${poi.name}</b>.`;
     if (poi.id === 'hospital') return `Presiona <kbd>E</kbd> para curarte (${pesos(PRECIO_HOSPITAL)}).`;
-    if (poi.id === 'taller') return this.player.inVehicle ? `Presiona <kbd>E</kbd> para reparar el vehículo (${pesos(PRECIO_TALLER)}).` : m ? `Presiona <kbd>E</kbd> para iniciar: <b>${m.title}</b> (${pesos(m.reward)}).` : null;
+    if (poi.id === 'taller') return this.player.vehicle ? `Presiona <kbd>E</kbd> para reparar el vehículo (${pesos(PRECIO_TALLER)}).` : m ? `Presiona <kbd>E</kbd> para iniciar: <b>${m.title}</b> (${pesos(m.reward)}).` : null;
     if (m) return `Presiona <kbd>E</kbd> para iniciar la misión: <b>${m.title}</b> (recompensa ${pesos(m.reward)}).`;
     return null;
   }
@@ -1878,7 +1894,7 @@ export class Game {
       this.audio.ui('ok');
       return this.hud.toast('Curado: salud al 100 %');
     }
-    if (poi.id === 'taller' && p.inVehicle) {
+    if (poi.id === 'taller' && p.vehicle) {
       const v = p.vehicle;
       if (p.money < PRECIO_TALLER) return this.hud.toast('No te alcanza la plata.');
       if (v.state.health >= v.state.spec.health) return this.hud.toast('El vehículo está perfecto.');

@@ -61,7 +61,7 @@ export const BUS = {
   /** El Metroplús espera más en la estación: la gente se baja y se sube (game/metroPasajeros.js). */
   esperaMetroplus: [13, 6],
   /** Cada cuántos m de recorrido hay una parada a mano alzada (en mitad de una cuadra de al menos `cuadra` m). */
-  cada: 280,
+  cada: 180, // (v3.23.0: antes 280; más paradas)
   cuadra: 50,
   /** Metros que tiene que alejarse de un paradero antes de volver a parar en él. */
   olvido: 40,

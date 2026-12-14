@@ -171,7 +171,8 @@ function totemEn(city, P, k, paso, desde, cx, cz, esquina, nombre) {
 export function paraderos(city) {
   const solido = rejillaSolidos(city.props);
   const escalas = city.props.filter((p) => p.type === 'steps');
-  const puestos = city.props.filter((p) => p.type === 'busStop').map((p) => ({ x: p.x, z: p.z }));
+  // (Los de poste de las calles de barrio, sim/cityLayout.js PARADEROS_MAS, no cuentan: van en otras vías.)
+  const puestos = city.props.filter((p) => p.type === 'busStop' && !p.extra).map((p) => ({ x: p.x, z: p.z }));
   const out = [];
   const enAnden = (x, z) => city.blocks.some((b) => b.curb && b.type !== 'separador' && b.type !== 'rio' && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && pointInPoly(x, z, b.curb));
   const conCasas = (px, pz) => city.buildings.some((b) => !b.gone && px > b.minX - 14 && px < b.maxX + 14 && pz > b.minZ - 14 && pz < b.maxZ + 14);

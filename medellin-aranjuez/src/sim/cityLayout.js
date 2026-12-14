@@ -42,6 +42,9 @@ import { ordenarAlumbrado, tipoDeVia } from './alumbrado.js';
 import { COMERCIO, INTERIORES_ACTIVOS, MENUS_COMERCIO, PLANES, PLANES_LOCAL, ampliarLocal, aplicarHuella, armarInterior, armarLocal, caminableInteriores, colisionesInterior, planComercio, temaAviso } from './interiors.js';
 
 const FLOOR_H = 3;
+/** Paraderos de más (v3.23.0): en qué calles, de qué largo mínimo (m) y a qué distancia de otro (m). */
+export const PARADEROS_MAS = { cls: ['tertiary', 'residential', 'unclassified'], largo: 60, sep: 170, adentro: [1.0, 1.5, 2.0, 2.5] };
+
 export const PED_RADIUS = 0.35;
 
 const PAINT_COLORS = [
@@ -210,6 +213,9 @@ function generar(seed) {
   // faroles en su sitio (mismo azar, mismas motos); aquí se quitan los que
   // sobran porque esa cuadra ya la alumbran los postes de redes.
   city.alumbrado = ordenarAlumbrado(city, { roadAt, claseDe: (i) => MAPA.edges[i]?.cls ?? '', esCalzada: (i) => !!MAPA.edges[i]?.car });
+  // Más paraderos de poste en las calles del barrio (v3.23.0), con las
+  // manzanas ya definitivas (las franjas rehacen algunos andenes).
+  paraderosExtra(city, seed);
   // Tótem del parque, paraderos con techo y vallas (sim/publicidad.js): al
   // final y sin azar, así no corren nada de lo de arriba.
   for (const p of colocarPublicidad(city)) {
@@ -1485,6 +1491,53 @@ function despejarEstaciones(city, estaciones = city.props.filter((p) => p.type =
 const VEGETACION = new Set(['tree', 'shrub', 'grass', 'climber']);
 /** Radio de copa con el que un árbol ya estorba a un techo bajo (m). */
 const ARBOL_COPA = 2.5;
+
+/**
+ * Más paraderos (v3.23.0): en las calles del barrio largas sin paradero a
+ * menos de PARADEROS_MAS.sep m, uno de poste a mitad de cuadra, en el andén
+ * de algún lado (del sardinel hacia adentro hasta que quepa). Con su propio
+ * azar, para que lo demás quede donde estaba.
+ */
+function paraderosExtra(city, seed) {
+  const prng = makeRng((seed ?? 0) + 6061);
+  const hay = city.props.filter((q) => q.type === 'busStop').map((q) => ({ x: q.x, z: q.z }));
+  const escalas = city.props.filter((q) => q.type === 'steps');
+  const enAnden = (x, z) => city.blocks.some((b) => b.curb && b.type !== 'separador' && b.type !== 'rio' && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && pointInPoly(x, z, b.curb));
+  // La banca (1,9 m a lo largo de la calle) y, detrás, 1 m libre para que pase la gente.
+  const libre = (x, z, ax, az, ix, iz) => {
+    for (const [u, v] of [[0, 0], [0.95, 0], [-0.95, 0], [0, 0.4], [0, -0.4], [-1, 1.4], [0, 1.4], [1, 1.4], [-1, 2], [0, 2], [1, 2]]) {
+      const px = x + ax * u + ix * v;
+      const pz = z + az * u + iz * v;
+      if (!insideMap(px, pz) || onRoadCheck(px, pz) || city.collision.pointBlocked(px, pz) || city.inStation?.(px, pz) || !enAnden(px, pz)) return false;
+    }
+    if (enCarrilMetroplus(city, x, z, 1.2)) return false;
+    if (escalas.some((q) => Math.abs(q.x - x) < 3.5 && Math.abs(q.z - z) < 3.5)) return false;
+    if (city.pois.some((q) => Math.hypot(q.x - x, q.z - z) < 4)) return false;
+    if (city.parkedVehicles.some((v) => Math.hypot(v.x - x, v.z - z) < 3.4)) return false;
+    return Math.hypot(city.spawn.x - x, city.spawn.z - z) > 3;
+  };
+  for (const e of city.edges) {
+    if (!e.active || !PARADEROS_MAS.cls.includes(e.cls) || e.length < PARADEROS_MAS.largo || e.viaducto) continue;
+    const p = pointAlong(e.pts, e.cum, e.length / 2);
+    if (hay.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < PARADEROS_MAS.sep)) continue;
+    let puesto = null;
+    for (const side of prng.chance(0.5) ? [1, -1] : [-1, 1]) {
+      for (const extra of PARADEROS_MAS.adentro) {
+        const off = e.width / 2 + extra;
+        const x = p.x - p.dz * off * side;
+        const z = p.z + p.dx * off * side;
+        if (!libre(x, z, p.dx, p.dz, -p.dz * side, p.dx * side)) continue;
+        puesto = { type: 'busStop', extra: true, x, z, rot: Math.atan2(p.dz * side, -p.dx * side), collider: { hx: 0.8, hz: 0.8, maxY: terrainHeight(x, z) + GRID.curb + 0.9 } };
+        break;
+      }
+      if (puesto) break;
+    }
+    if (!puesto) continue;
+    city.props.push(puesto);
+    addPropCollider(city, puesto);
+    hay.push({ x: puesto.x, z: puesto.z });
+  }
+}
 
 /** Quita de city.props lo que cumpla `quitar` (sin gastar azar). Devuelve cuántos. */
 function quitarProps(city, quitar) {
@@ -3241,7 +3294,6 @@ function addStreetLife(city, rng, solo = null) {
       if (place({ type: 'busStop', x, z, rot, collider: { hx: 0.8, hz: 0.8, maxY: ground(x, z) + 0.9 } }, block)) break;
     }
   }
-
   // 6b) Semáforos reales de OpenStreetMap: el poste en la esquina del andén
   // más cercana y el brazo sobre la calzada.
   for (const [sx, sz] of S.signals) {
