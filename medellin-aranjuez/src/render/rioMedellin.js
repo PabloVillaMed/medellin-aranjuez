@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { MAP_MAX_X, MAP_MAX_Z, MAP_MIN_X, MAP_MIN_Z, RIVER, backdropHeight, deckAt, onRoad, terrainHeight } from '../sim/terrain.js';
-import { makeRng } from '../sim/rng.js';
+import { mulberry32 } from '../sim/rng.js';
 import { densify, orientedQuad, polylineFrames, ribbon } from './drape.js';
 import { GeoBuilder } from './geoBuilder.js';
 import { canvas, toTexture } from './textures.js';
@@ -103,7 +103,7 @@ function ruidoRepetido(n, rng, octavas = 4) {
 
 function texturasAgua() {
   const n = 256;
-  const rng = makeRng(4417);
+  const rng = mulberry32(4417);
   const h = ruidoRepetido(n, rng, 5);
   // Color: café verdoso turbio, con vetas más claras donde el agua se arruga.
   const c = canvas(n);
@@ -161,7 +161,7 @@ function texturasAgua() {
 /** Losas del talud: concreto con juntas cada 4 m y manchas de escurrimiento. */
 function texturaTalud() {
   const n = 256;
-  const rng = makeRng(907);
+  const rng = mulberry32(907);
   const h = ruidoRepetido(n, rng, 4);
   const c = canvas(n);
   const ctx = c.getContext('2d');
@@ -314,7 +314,7 @@ export function construirRio(cr) {
   const gb = new GeoBuilder(); // baranda
   const gm = new GeoBuilder(); // bancos con maleza
   const gd = new GeoBuilder(); // bocas de desagüe y su mancha
-  const rng = makeRng(2207);
+  const rng = mulberry32(2207);
   const ob = top + RIO.baranda;
   let nb = 0;
   for (const t of tramosEnVentana()) {
