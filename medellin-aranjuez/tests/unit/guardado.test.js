@@ -3,6 +3,7 @@ import {
   RESCATE_KEY,
   RESPALDO_KEY,
   SAVE_KEY,
+  aplicarRescate,
   compararVersion,
   escribirPartida,
   historiaPorMisiones,
@@ -186,6 +187,32 @@ describe('guardado de la partida', () => {
     escribirPartida(s, { ...partidaCap3(), missions: ['raponazo', 'mandingas', 'cobradores'], story: { chapter: 'cap2', step: 1, stepId: 'firmas' } }, '3.14.2', CHAPTERS);
     expect(rescatePendiente(s, CHAPTERS)?.story.chapter).toBe('cap3');
     expect(recuperarRescate(s, CHAPTERS).story.chapter).toBe('cap3');
+  });
+
+  it('recuperar guarda en el mismo paso, con lo último que otra pestaña guardó', () => {
+    const s = memoria();
+    escribirPartida(s, partidaCap3(), '3.16.1', CHAPTERS);
+    escribirPartida(s, { partida: 'B', money: 50, missions: [], stats: { playTime: 5 }, story: { chapter: 'cap1', step: 0 } }, '3.16.1', CHAPTERS);
+    // Otra pestaña guarda la partida B con más plata antes de recuperar.
+    escribirPartida(s, { partida: 'B', money: 777, inventory: ['machete'], pos: { x: 3, z: 4 }, missions: [], stats: { playTime: 60 }, story: { chapter: 'cap1', step: 0 } }, '3.16.1', CHAPTERS);
+    const r = aplicarRescate(s, '3.16.1', CHAPTERS);
+    expect(r.ok).toBe(true);
+    // Ya quedó guardada: "Continuar" trae el capítulo 3 con la plata y el inventario de la otra pestaña.
+    const g = leerPartida(s, CHAPTERS);
+    expect(g).toMatchObject({ partida: 'abc', money: 777, inventory: ['machete'], pos: { x: 3, z: 4 }, story: { chapter: 'cap3' } });
+    expect(r.save).toMatchObject({ money: 777, story: { chapter: 'cap3' } });
+    expect(rescatePendiente(s, CHAPTERS)).toBeNull();
+    expect(aplicarRescate(s, '3.16.1', CHAPTERS)).toBeNull();
+  });
+
+  it('recuperar no escribe sobre lo que guardó una versión más nueva', () => {
+    const s = memoria();
+    escribirPartida(s, partidaCap3(), '3.16.1', CHAPTERS);
+    escribirPartida(s, { partida: 'B', money: 50, missions: [], stats: { playTime: 5 }, story: { chapter: 'cap1', step: 0 } }, '3.16.1', CHAPTERS);
+    s.setItem(SAVE_KEY, JSON.stringify({ ...JSON.parse(s.getItem(SAVE_KEY)), money: 999, build: '3.17.0' }));
+    const r = aplicarRescate(s, '3.16.1', CHAPTERS);
+    expect(r.ok).toBe(false);
+    expect(JSON.parse(s.getItem(SAVE_KEY))).toMatchObject({ money: 999, build: '3.17.0' });
   });
 
   it('si el rescate no cabe, guarda la partida y no pisa el respaldo', () => {

@@ -68,7 +68,7 @@ import { Hud } from '../ui/hud.js';
 import { WeaponWheel } from '../ui/weaponWheel.js';
 import { buildWarmupSamples, pinPrograms, revealHidden } from '../render/warmupSamples.js';
 import { autoQuality, defaultQuality, gpuClass, probeGpuName, qualityStepDown } from '../web/platform.js';
-import { SAVE_KEY, escribirPartida, esDeVersionNueva, leerPartida, nuevaPartida, recuperarRescate, rescatePendiente } from './guardado.js';
+import { SAVE_KEY, aplicarRescate, escribirPartida, esDeVersionNueva, leerPartida, nuevaPartida, rescatePendiente } from './guardado.js';
 import { CHAPTERS } from './storyLines.js';
 import pkg from '../../package.json';
 
@@ -122,9 +122,12 @@ export function loadRescue() {
   return safeStorage(() => rescatePendiente(localStorage, CHAPTERS));
 }
 
-/** La partida con ese avance recuperado encima, lista para newGame. */
+/**
+ * Recupera el avance y lo deja guardado de una vez (game/guardado.js
+ * aplicarRescate): { save, ok } con la partida lista para newGame, o null.
+ */
 export function recoverSave() {
-  return safeStorage(() => recuperarRescate(localStorage, CHAPTERS));
+  return safeStorage(() => aplicarRescate(localStorage, pkg.version, CHAPTERS));
 }
 
 class Player {
