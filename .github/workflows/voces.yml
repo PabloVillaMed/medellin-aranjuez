@@ -1,0 +1,61 @@
+name: Voces (Chatterbox en CPU)
+
+# Graba con scripts/assets/voces.mjs las líneas que no tienen audio
+# (--faltantes), en el runner gratis de GitHub (repositorio público), con el
+# mismo modelo abierto (Chatterbox Multilingual, MIT) y las mismas voces de
+# OpenSLR 72. Sube como artefacto solo los audios nuevos o cambiados.
+# Tarda horas en CPU: la caché guarda lo ya sintetizado para retomar.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [voces-faltantes]
+    paths: ['.github/workflows/voces.yml']
+
+concurrency:
+  group: voces-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: medellin-aranjuez
+
+jobs:
+  voces:
+    name: Grabar voces faltantes
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache/restore@v4
+        with:
+          path: medellin-aranjuez/.cache/voces
+          key: voces-${{ github.run_id }}
+          restore-keys: voces-
+      - name: Grabar
+        run: node scripts/assets/voces.mjs --faltantes
+        env:
+          VOCES_THREADS: '4'
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: medellin-aranjuez/.cache/voces
+          key: voces-${{ github.run_id }}
+      - name: Juntar los audios nuevos
+        if: always()
+        run: |
+          mkdir -p ../voces-nuevas
+          git ls-files --others --modified --exclude-standard public/sounds | tee ../voces-nuevas/lista.txt
+          git ls-files --others --modified --exclude-standard public/sounds | tar -cf ../voces-nuevas/voces.tar -T -
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voces-nuevas
+          path: voces-nuevas
+          retention-days: 2
