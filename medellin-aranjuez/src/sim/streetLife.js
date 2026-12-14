@@ -18,9 +18,12 @@ export const BAND_BY_ID = Object.fromEntries(BANDS.map((b) => [b.id, b]));
 
 export const PLAZA_COUNT = 20;
 export const HOMELESS_COUNT = 12;
+export const DEALER_COUNT = 14;
 
 /** Lugares donde no hay plaza cerca (iglesias, hospitales, colegios, la estación de policía...). */
 const QUIET_POIS = new Set(['iglesia', 'hospital', 'policia', 'metro', 'cayetano', 'claret', 'agustiniano', 'biblioteca', 'comfama', 'madreLaura', 'saludMoravia', 'ninodios', 'sanesteban', 'museo', 'parque']);
+/** Áreas donde no se para un jíbaro. */
+const CALM_AREAS = new Set(['parque', 'colegio', 'iglesia', 'salud', 'museo', 'cancha', 'verde']);
 /** Donde más pasa gente: ahí piden los habitantes de calle. */
 const BUSY_POIS = ['parque', 'iglesia', 'metro', 'terminal', 'hospital', 'cayetano', 'metroplus', 'moravia', 'metroplusCaribe', 'encicla', 'biblioteca', 'sanesteban'];
 
@@ -124,6 +127,81 @@ export function buildStreetLife(city, { seed = 4242 } = {}) {
     homeless.push({ id: `calle-${homeless.length + 1}`, x: c.x - c.out[0] * 0.6, z: c.z - c.out[1] * 0.6, yaw: yawOf(c.out[0], c.out[1]), walks: rng.next() < 0.5 });
   }
   return { plazas, homeless };
+}
+
+/** Punto, rumbo (unitario) y metros recorridos a la fracción `t` de una polilínea. */
+function alongPolyline(pts, t) {
+  let L = 0;
+  for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  let want = L * t;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1];
+    const [bx, bz] = pts[i];
+    const l = Math.hypot(bx - ax, bz - az);
+    if (want <= l || i === pts.length - 1) {
+      const k = l > 0 ? Math.min(1, want / l) : 0;
+      return { x: ax + (bx - ax) * k, z: az + (bz - az) * k, d: norm(bx - ax, bz - az), s: L * t, L };
+    }
+    want -= l;
+  }
+  return { x: pts[0][0], z: pts[0][1], d: [1, 0], s: 0, L: 0 };
+}
+
+/**
+ * Los jíbaros de los callejones: en las vías de servicio del mapa (las que el
+ * HUD llama "Callejón") y en los pasajes y escalas del barrio, recostados a
+ * una pared y mirando hacia la boca del callejón. Cada uno: {id, x, z, yaw,
+ * where: 'callejon' | 'pasaje', lookout: {x, z, yaw} (el que vigila la
+ * entrada, más cerca de la calle)}. Semilla propia: plazas y habitantes de
+ * calle no cambian.
+ */
+export function buildDealers(city, { plazas = [], homeless = [], seed = 7171 } = {}) {
+  const rng = makeRng(seed);
+  const blocked = (x, z) => city.collision?.pointBlocked?.(x, z) ?? false;
+  const quiet = city.pois.filter((p) => QUIET_POIS.has(p.id));
+  const lines = [
+    ...city.edges.filter((e) => e.cls === 'service' && !/metro/i.test(e.name ?? '') && e.length >= 16).map((e) => ({ pts: e.pts, w: e.width ?? 4.5, where: 'callejon' })),
+    ...(city.foot ?? []).filter((f) => f.kind === 'footway' || f.kind === 'steps' || f.kind === 'path').map((f) => ({ pts: f.pts, w: f.width ?? 2, where: 'pasaje' })),
+  ];
+  const cands = [];
+  for (const ln of lines) {
+    if (!ln.pts || ln.pts.length < 2) continue;
+    for (const t of [0.3, 0.5, 0.7]) {
+      const a = alongPolyline(ln.pts, t);
+      if (a.L < 16) break;
+      const side = [-a.d[1], a.d[0]];
+      const off = ln.w / 2 + 0.45;
+      // Del lado de la pared (un poco más allá ya está bloqueado), si se puede.
+      const opts = [1, -1]
+        .map((k) => ({ x: a.x + side[0] * off * k, z: a.z + side[1] * off * k, k }))
+        .filter((c) => !blocked(c.x, c.z))
+        .sort((p, q) => Number(blocked(q.x + side[0] * q.k * 1.2, q.z + side[1] * q.k * 1.2)) - Number(blocked(p.x + side[0] * p.k * 1.2, p.z + side[1] * p.k * 1.2)));
+      const c = opts[0];
+      if (!c) continue;
+      // Mira hacia la boca más cercana del callejón; el campanero se para 5 m más allá.
+      const out = a.s < a.L / 2 ? [-a.d[0], -a.d[1]] : a.d;
+      const lk = { x: a.x + out[0] * 5, z: a.z + out[1] * 5, yaw: yawOf(out[0], out[1]) };
+      if (blocked(lk.x, lk.z)) continue;
+      cands.push({ x: c.x, z: c.z, yaw: yawOf(out[0], out[1]), where: ln.where, lookout: lk });
+    }
+  }
+  const inMap = (c) => Math.abs(c.x) < 940 && Math.abs(c.z) < 750;
+  // Ni en parques, colegios, iglesias, canchas ni puestos de salud.
+  const calmas = (city.areas ?? []).filter((a) => a.poly && CALM_AREAS.has(a.kind));
+  const ok = cands.filter(
+    (c) =>
+      inMap(c) &&
+      !calmas.some((a) => pointInPoly(c.x, c.z, a.poly)) &&
+      dist(c, city.spawn) > 60 &&
+      quiet.every((q) => dist(q, c) > 35) &&
+      plazas.every((q) => dist(q, c) > 25) &&
+      homeless.every((h) => dist(h, c) > 20),
+  );
+  // Primero los callejones (los pocos que hay), después los pasajes.
+  const order = [...shuffle(ok.filter((c) => c.where === 'callejon'), rng), ...shuffle(ok.filter((c) => c.where === 'pasaje'), rng)];
+  let got = spread(order, DEALER_COUNT, 80);
+  if (got.length < DEALER_COUNT) got = spread(order, DEALER_COUNT, 50);
+  return got.map((c, i) => ({ id: `jibaro-${i + 1}`, ...c }));
 }
 
 /** Segundos de juego hasta la próxima balacera: rara, entre 9 y 16 minutos. */

@@ -28,8 +28,8 @@ describe('líneas de diálogo', () => {
     }
     expect(LINES.length).toBeGreaterThanOrEqual(120);
     // (360: con las 26 de la rumba de la 92, las 31 de las damas de compañía, las 44 de adentro de las discotecas y las 25 de los comercios,
-    // más las 23 de la barbería y la ferretería de la v3.10 y las del gimnasio de la v3.12 y las de la carnicería y la frutería de la v3.13; techo 410.)
-    expect(LINES.length).toBeLessThanOrEqual(410);
+    // más las 23 de la barbería y la ferretería de la v3.10 y las del gimnasio de la v3.12 y las de la carnicería y la frutería de la v3.13, y las 25 de los jíbaros y los robos de la v3.17; techo 440.)
+    expect(LINES.length).toBeLessThanOrEqual(440);
   });
 
   it('cada ventero tiene pregones y cada voz del barrio tiene de todo', () => {

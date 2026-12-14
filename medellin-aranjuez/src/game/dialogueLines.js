@@ -568,6 +568,47 @@ spread('instructor_charla', [
   'Martes y jueves a las siete, venga que eso es muy bueno.',
 ], 6, PV);
 
+// v3.17: los jíbaros de los callejones y los robos en la calle (aún sin voz: solo subtítulos).
+// Al que pasa cerca del callejón.
+spread('jibaro', [
+  '¿Qué necesita, parce? Hable bajito.',
+  'Psst, mi llave. ¿Va a llevar algo?',
+  'Quiubo, socio. ¿Qué se le ofrece?',
+  'Arrímese, arrímese, que aquí lo atendemos.',
+  'Tranquilo, parcero, que aquí no pasa nada.',
+], 6, PV);
+// Si se queda ahí parado sin decir nada.
+spread('jibaro_fuera', [
+  'Si no va a llevar nada, abra pues.',
+  'Bueno, ¿qué? ¿Va a comprar o va a mirar?',
+  'Ábrase, parce, que me espanta la clientela.',
+  'Siga derecho, mi llave. No me caliente el callejón.',
+], 6, PV);
+// Cuando llega la policía o se ponen las cosas feas.
+spread('jibaro_vuela', ['¡Me abro, me abro!', '¡Uy, la tomba! ¡Vámonos!', '¡Pilas, que esto se calentó!'], 6, PV);
+// El que roban, cuando la moto le arranca lo suyo.
+spread('robo', [
+  '¡Ladrón! ¡Me robaron el bolso!',
+  '¡Auxilio! ¡Se llevaron mi cartera!',
+  '¡Cójanlos, cójanlos! ¡Me raparon!',
+  '¡Ay, no, mi plata! ¡Esos de la moto!',
+  '¡Ayuda, por favor! ¡Me robaron!',
+], 6, PV);
+// Los que lo ven pasar.
+spread('robo_testigo', [
+  '¡Uy, lo raparon!',
+  '¡Esos de la moto otra vez, qué cosa tan horrible!',
+  '¡Avemaría, en plena calle!',
+  '¡Pilas con el celular, que están robando!',
+], 6, PV);
+// Si el jugador le devuelve lo suyo.
+spread('robo_gracias', [
+  '¡Ay, mijo, Dios le pague! Usted es un ángel.',
+  'No lo puedo creer, ¡me lo trajo! Gracias, de verdad.',
+  'Uy, qué persona tan especial. Tenga, pa\' la gaseosa.',
+  'Bendito sea Dios. Que la Virgen me lo acompañe, mijo.',
+], 6, PV);
+
 export { LINES };
 
 /** Número de charlas distintas. */
