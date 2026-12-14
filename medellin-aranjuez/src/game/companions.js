@@ -11,6 +11,7 @@
 // lugar tranquilo, cobro y vida: sim/companions.js (puro y probado).
 
 import * as THREE from 'three';
+import { pesos } from '../sim/economia.js';
 import { PRECIO, REAPARECER, TRANQUILO_PEATONES, TRANQUILO_POLICIA, TRANQUILO_TIEMPO, aMarco, alcanza, avisoLugar, cobrar, esDeNoche, fundidoCita, nuevaCita, pasoCita, pintaDama, puedeOfrecer, puestosDamas, topeDamas } from '../sim/companions.js';
 import { isPoliceVehicle } from '../sim/vehicleVariants.js';
 import { makeRng } from '../sim/rng.js';
@@ -227,7 +228,7 @@ export class Companions {
   }
 
   _prompt() {
-    return `Presiona <kbd>E</kbd> para invitarla (<b>$${PRECIO}</b>).`;
+    return `Presiona <kbd>E</kbd> para invitarla (<b>${pesos(PRECIO)}</b>).`;
   }
 
   _updateOffer() {
@@ -283,7 +284,7 @@ export class Companions {
     if (!alcanza(g.player.money)) {
       g.dialogue?.interrupt(m);
       g.dialogue?.speak(m, 'dama_sin_plata');
-      g.hud.toast(`No te alcanza: son <b>$${PRECIO}</b>.`, 2.5);
+      g.hud.toast(`No te alcanza: son <b>${pesos(PRECIO)}</b>.`, 2.5);
       s.noAt = this.t + SIN_PLATA_PAUSA;
       return true;
     }

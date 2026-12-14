@@ -3,15 +3,15 @@
 
 export const WEAPONS = [
   { id: 'fists', name: 'Puños', slot: 1, kind: 'melee', damage: 18, range: 1.9, interval: 0.42, auto: false, price: 0 },
-  { id: 'machete', name: 'Machete', slot: 2, kind: 'melee', damage: 55, range: 2.3, interval: 0.62, auto: false, price: 250 },
-  { id: 'pistol', name: 'Pistola 9 mm', slot: 3, kind: 'gun', damage: 30, range: 120, interval: 0.2, auto: false, mag: 15, reload: 1.3, spread: 0.012, pellets: 1, maxReserve: 180, ammoPrice: 60, price: 800, loud: 1 },
-  { id: 'smg', name: 'Subametralladora', slot: 4, kind: 'gun', damage: 19, range: 90, interval: 0.075, auto: true, mag: 30, reload: 1.8, spread: 0.018, pellets: 1, maxReserve: 300, ammoPrice: 90, price: 2200, loud: 1 },
-  { id: 'shotgun', name: 'Escopeta', slot: 5, kind: 'gun', damage: 15, range: 40, interval: 0.85, auto: false, mag: 6, reload: 2.4, spread: 0.075, pellets: 9, maxReserve: 60, ammoPrice: 80, price: 3000, loud: 1.4 },
-  { id: 'rifle', name: 'Fusil de asalto', slot: 6, kind: 'gun', damage: 34, range: 220, interval: 0.105, auto: true, mag: 30, reload: 2.1, spread: 0.016, pellets: 1, maxReserve: 270, ammoPrice: 120, price: 5000, loud: 1.3 },
+  { id: 'machete', name: 'Machete', slot: 2, kind: 'melee', damage: 55, range: 2.3, interval: 0.62, auto: false, price: 60000 },
+  { id: 'pistol', name: 'Pistola 9 mm', slot: 3, kind: 'gun', damage: 30, range: 120, interval: 0.2, auto: false, mag: 15, reload: 1.3, spread: 0.012, pellets: 1, maxReserve: 180, ammoPrice: 18000, price: 400000, loud: 1 },
+  { id: 'smg', name: 'Subametralladora', slot: 4, kind: 'gun', damage: 19, range: 90, interval: 0.075, auto: true, mag: 30, reload: 1.8, spread: 0.018, pellets: 1, maxReserve: 300, ammoPrice: 27000, price: 1100000, loud: 1 },
+  { id: 'shotgun', name: 'Escopeta', slot: 5, kind: 'gun', damage: 15, range: 40, interval: 0.85, auto: false, mag: 6, reload: 2.4, spread: 0.075, pellets: 9, maxReserve: 60, ammoPrice: 24000, price: 1500000, loud: 1.4 },
+  { id: 'rifle', name: 'Fusil de asalto', slot: 6, kind: 'gun', damage: 34, range: 220, interval: 0.105, auto: true, mag: 30, reload: 2.1, spread: 0.016, pellets: 1, maxReserve: 270, ammoPrice: 36000, price: 2500000, loud: 1.3 },
   // Van al final para no mover las ranuras ni el orden de las de antes.
   // `holdAs`: se empuña (pose, primera persona, golpe) como esa otra arma.
-  { id: 'navaja', name: 'Navaja', slot: 7, kind: 'melee', holdAs: 'machete', damage: 36, range: 1.9, interval: 0.4, auto: false, price: 120 },
-  { id: 'revolver', name: 'Revólver .38', slot: 8, kind: 'gun', holdAs: 'pistol', damage: 44, range: 110, interval: 0.42, auto: false, mag: 6, reload: 2.4, spread: 0.014, pellets: 1, maxReserve: 72, ammoPrice: 70, price: 1400, loud: 1.2 },
+  { id: 'navaja', name: 'Navaja', slot: 7, kind: 'melee', holdAs: 'machete', damage: 36, range: 1.9, interval: 0.4, auto: false, price: 30000 },
+  { id: 'revolver', name: 'Revólver .38', slot: 8, kind: 'gun', holdAs: 'pistol', damage: 44, range: 110, interval: 0.42, auto: false, mag: 6, reload: 2.4, spread: 0.014, pellets: 1, maxReserve: 72, ammoPrice: 21000, price: 700000, loud: 1.2 },
 ];
 
 export const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));

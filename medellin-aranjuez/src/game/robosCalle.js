@@ -11,6 +11,7 @@
 // mucho, se volaron.
 
 import * as THREE from 'three';
+import { pesos } from '../sim/economia.js';
 import { dist2D, forwardX, forwardZ, rightX, rightZ, clamp } from '../sim/math.js';
 import { groundHeight } from '../sim/terrain.js';
 import { PED } from '../sim/pedAI.js';
@@ -33,9 +34,9 @@ export const ROBO = {
   /** La ruta de la moto: sale a `llega` m de la víctima y a `vaHasta` m ya va por el carril. */
   ruta: { ...RAPONAZO, llega: 40, vaHasta: -24, vArrebata: 6.5 },
   /** Plata del bolso y recompensa por devolverlo. */
-  plataMin: 150,
-  plataMax: 420,
-  premio: 250,
+  plataMin: 30000,
+  plataMax: 90000,
+  premio: 50000,
   /** Segundos para devolverlo antes de quedarse con la plata, y a cuántos m se entrega. */
   devolverT: 120,
   devolverR: 2.4,
@@ -200,7 +201,7 @@ export class RobosCalle {
     q.fixedActivity = 'phone';
     const bolso = bolsoMesh();
     g.scene.add(bolso);
-    const plata = Math.round((ROBO.plataMin + w.rng.next() * (ROBO.plataMax - ROBO.plataMin)) / 10) * 10;
+    const plata = Math.round((ROBO.plataMin + w.rng.next() * (ROBO.plataMax - ROBO.plataMin)) / 1000) * 1000;
     this.r = { fase: 'llega', q, F, ruta, v, u, parrillero, bolso, s: 0, reach: 0, grabbed: false, lado: 0, plata, close: 0, far: 0, t: 0, item: null };
   }
 
@@ -436,7 +437,7 @@ export class RobosCalle {
     if (!p.inVehicle && !p.dead && dist2D(q.x, q.z, p.x, p.z) < ROBO.devolverR) {
       g.dialogue?.speak(q, 'robo_gracias');
       g.addMoney?.(ROBO.premio);
-      g.hud?.toast?.(`Le devolviste el bolso: +$${ROBO.premio}`, 4);
+      g.hud?.toast?.(`Le devolviste el bolso: +${pesos(ROBO.premio)}`, 4);
       this.end();
     }
   }
@@ -444,7 +445,7 @@ export class RobosCalle {
   _seQueda() {
     const g = this.game;
     g.addMoney?.(this.r.plata);
-    g.hud?.toast?.(`Te quedaste con la plata del bolso: +$${this.r.plata}`, 4);
+    g.hud?.toast?.(`Te quedaste con la plata del bolso: +${pesos(this.r.plata)}`, 4);
     this.end();
   }
 

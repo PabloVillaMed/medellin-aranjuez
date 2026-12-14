@@ -1,6 +1,7 @@
 // Punto de entrada: carga el juego y conecta menús, configuración, tienda y mapa.
 
 import '@fontsource/barlow/latin-400.css';
+import { pesos, plataGuardada } from './sim/economia.js';
 import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow-condensed/latin-400.css';
@@ -93,7 +94,7 @@ function refreshMenu() {
   $('menu').querySelector('[data-action="continue"]').classList.toggle('hidden', !save);
   if (save) {
     const min = Math.floor((save.stats?.playTime ?? 0) / 60);
-    $('continue-desc').textContent = `${save.missions?.length ?? 0}/3 misiones · $${(save.money ?? 0).toLocaleString('es-CO')} · ${min} min jugados`;
+    $('continue-desc').textContent = `${save.missions?.length ?? 0}/3 misiones · ${pesos(plataGuardada(save))} · ${min} min jugados`;
   }
   // Avance que una versión vieja o una partida nueva iban a pisar: se ofrece recuperarlo.
   const resc = loadRescue();

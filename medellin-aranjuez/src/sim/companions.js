@@ -21,7 +21,7 @@ export const HORA_DESDE = 21;
 /** h: hasta esta hora de la madrugada (después se van caminando). */
 export const HORA_HASTA = 4;
 /** $ que cobra por la compañía (se cobra durante el fundido a negro). */
-export const PRECIO = 300;
+export const PRECIO = 60000;
 /**
  * Vida que recupera el jugador. Se llena hasta VIDA_MAX y no se pasa: la barra
  * de vida, el guardado y el hospital trabajan sobre 100 (una bonificación por

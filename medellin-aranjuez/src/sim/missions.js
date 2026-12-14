@@ -46,7 +46,7 @@ export function createMissionDefs(city) {
       id: 'domicilio',
       title: 'Domicilio express',
       giver: 'parque',
-      reward: 900,
+      reward: 225000,
       stages: [
         { kind: 'goto', target: poi('museo'), radius: 4, text: 'Recoge el pedido en la Casa Museo Pedro Nel Gómez' },
         { kind: 'goto', target: poi('metro'), radius: 5, text: 'Entrega el pedido en la Estación Caribe del Metro', timeLimit: 150 },
@@ -56,7 +56,7 @@ export function createMissionDefs(city) {
       id: 'carrera',
       title: 'Pique en el barrio',
       giver: 'taller',
-      reward: 1600,
+      reward: 400000,
       spawnVehicle: 'moto',
       // Las calles reales dan vueltas: ~1,5× la distancia recta a 13 m/s.
       timeLimit: Math.round((raceLen * 1.5) / 13 + 25),
@@ -72,7 +72,7 @@ export function createMissionDefs(city) {
       id: 'parche',
       title: 'Limpiar el parche',
       giver: 'cancha',
-      reward: 2500,
+      reward: 625000,
       spawnGang: { at: poi('moravia'), count: 5 },
       stages: [
         { kind: 'goto', target: poi('moravia'), radius: 25, text: 'Sube al Morro de Moravia: el parche está azotando' },
@@ -87,7 +87,7 @@ export function createMissionDefs(city) {
       id: 'mandingas',
       title: 'Domicilios de mandingas',
       giver: 'mandingas92',
-      reward: 1400,
+      reward: 350000,
       spawnVehicle: 'moto',
       spawnAt: 'mandingas92',
       timeLimit: legTime([poi('mandingas92'), ...stops], 11, 40),
@@ -104,7 +104,7 @@ export function createMissionDefs(city) {
       id: 'granizado',
       title: 'Granizado antes de que se derrita',
       giver: 'granizados92',
-      reward: 700,
+      reward: 175000,
       stages: [{ kind: 'goto', target: poi('mirador'), radius: 6, text: 'Sube el granizado al Mirador de Aranjuez antes de que se vuelva agua', timeLimit: legTime([poi('granizados92'), poi('mirador')], 9, 30) }],
     };
   }
@@ -113,7 +113,7 @@ export function createMissionDefs(city) {
       id: 'patatas',
       title: 'El domiciliario de Las Patatas',
       giver: 'laspatatas',
-      reward: 1800,
+      reward: 450000,
       spawnGang: { at: poi('migao'), count: 3 },
       stages: [
         { kind: 'goto', target: poi('migao'), radius: 25, text: 'Al domiciliario lo están azarando por El Migao: ve a ayudarlo' },
@@ -127,7 +127,7 @@ export function createMissionDefs(city) {
       id: 'novena',
       title: 'Buñuelos pa la novena',
       giver: 'marinillos',
-      reward: 600,
+      reward: 150000,
       stages: [{ kind: 'goto', target: poi('iglesia'), radius: 7, text: 'Lleva los buñuelos calienticos a la iglesia de Aranjuez', timeLimit: legTime([poi('marinillos'), poi('iglesia')], 6, 40) }],
     };
   }
@@ -137,7 +137,7 @@ export function createMissionDefs(city) {
       id: 'recorrido',
       title: 'Fotos del barrio',
       giver: 'mirador',
-      reward: 1200,
+      reward: 300000,
       stages: tour.map((id, k) => ({ kind: 'goto', target: poi(id), radius: 10, text: `Foto ${k + 1}/${tour.length}: ${poi(id).name}` })),
     };
   }
@@ -147,7 +147,7 @@ export function createMissionDefs(city) {
       id: 'raponazo',
       title: 'Raponazo en la 92',
       giver: null,
-      reward: 800,
+      reward: 200000,
       spawnVehicle: 'moto',
       spawnAt: 'abuela',
       spawnHelp: 'La moto del primo (<kbd>F</kbd>): ¡alcanza al fletero! Pégatele hasta que se rinda o tumba la moto.',
@@ -166,7 +166,7 @@ export function createMissionDefs(city) {
       id: 'huerta',
       title: 'Mercado de la huerta',
       giver: 'huertos',
-      reward: 650,
+      reward: 160000,
       stages: [{ kind: 'goto', target: poi('abuela'), radius: 5, text: 'Lleva la cosecha de los Huertos de Moravia a la Tienda Doña Rosa antes de que se marchite', timeLimit: legTime([poi('huertos'), poi('abuela')], 10, 45) }],
     };
   }
@@ -175,7 +175,7 @@ export function createMissionDefs(city) {
       id: 'pasajero',
       title: 'Carrera desde la Terminal',
       giver: 'terminal',
-      reward: 1300,
+      reward: 325000,
       spawnVehicle: 'taxi',
       spawnAt: 'terminal',
       spawnHelp: 'El taxi está parqueado (<kbd>F</kbd>): el turista quiere ver el valle desde arriba.',
@@ -189,7 +189,7 @@ export function createMissionDefs(city) {
       title: 'Los cobradores',
       giver: 'marinillos',
       story: true,
-      reward: 1500,
+      reward: 375000,
       spawnGang: { at: poi('marinillos'), count: 3 },
       stages: [
         { kind: 'goto', target: poi('marinillos'), radius: 25, text: 'Los cobradores del gota a gota están azarando a Doña Gloria: llega a la panadería' },
@@ -210,7 +210,7 @@ export function createMissionDefs(city) {
       title: 'Firmas del barrio',
       giver: 'biblioteca',
       story: true,
-      reward: 1000,
+      reward: 250000,
       stages: [
         ...firmas.map(([id, who], k) => ({ kind: 'goto', target: poi(id), radius: 9, text: `Firma ${k + 1}/${firmas.length}: ${who} (${poi(id).name})` })),
         { kind: 'goto', target: poi('biblioteca'), radius: 6, text: 'Devuélvele la planilla a Marta en la biblioteca' },
@@ -223,7 +223,7 @@ export function createMissionDefs(city) {
       title: 'Los papeles del local',
       giver: 'policia',
       story: true,
-      reward: 2500,
+      reward: 625000,
       spawnVehicle: 'moto',
       spawnAt: 'policia',
       spawnHelp: 'El inspector te presta la moto de la inspección (<kbd>F</kbd>): ¡que no se escape la camioneta!',
@@ -242,7 +242,7 @@ export function createMissionDefs(city) {
       title: 'Un mural pa\' la novena',
       giver: 'museo',
       story: true,
-      reward: 1200,
+      reward: 300000,
       stages: [
         { kind: 'goto', target: poi('cultural'), radius: 7, text: 'Recoge las pinturas en el Centro Cultural de Moravia' },
         { kind: 'goto', target: poi('parque'), radius: 9, text: 'Lleva las pinturas al Parque de Aranjuez antes de que empiece la novena', timeLimit: legTime([poi('cultural'), poi('parque')], 11, 45) },

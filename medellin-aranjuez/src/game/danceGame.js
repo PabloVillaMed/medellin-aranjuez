@@ -17,6 +17,7 @@
 // el jugador pegado a ella, E pide el guaro (Game._updatePois).
 
 import { CARRILES, RITMO, acertarSiguiente, avanzarTanda, emocionDe, nuevaTanda, pasoVistoso, propinaTanda, resumenTanda, tocarTanda } from '../sim/danceGame.js';
+import { pesos } from '../sim/economia.js';
 import { tempoDe } from '../sim/clubLife.js';
 import { aLocal, aMundo } from '../sim/interiors.js';
 import { DanceHud } from '../ui/danceHud.js';
@@ -198,9 +199,9 @@ export class DanceGame {
     }
     const R = resumenTanda(S);
     if (R.juzgadas >= 4) {
-      const prop = plata > 0 ? ` · <span style="color:var(--money)">+$${plata}</span> de propina` : this.ganado.monto >= 1 && R.precision >= 0.45 && R.juzgadas >= 12 ? ' · ya le dieron bastante esta noche' : '';
+      const prop = plata > 0 ? ` · <span style="color:var(--money)">+${pesos(plata)}</span> de propina` : this.ganado.monto >= 1 && R.precision >= 0.45 && R.juzgadas >= 12 ? ' · ya le dieron bastante esta noche' : '';
       this.hud.resumen(`<b>${R.puntos.toLocaleString('es-CO')} puntos</b> · combo máximo ${R.comboMax} · ${Math.round(R.precision * 100)} %${prop}`, this.reloj);
-      if (plata > 0) g.hud?.toast?.(`<span style="color:var(--money)">+$${plata}</span> · propina de la pista`, 2.6);
+      if (plata > 0) g.hud?.toast?.(`<span style="color:var(--money)">+${pesos(plata)}</span> · propina de la pista`, 2.6);
       // Alguien de cerca le dice algo (si bailó bien).
       if (R.precision >= 0.45 && R.comboMax >= 8) this._decir(plata > 0 ? 'baile_propina' : 'baile_corro');
     }

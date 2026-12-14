@@ -10,6 +10,7 @@
 // muros (su línea de vista choca con la colisión del cascarón).
 
 import * as THREE from 'three';
+import { pesos } from '../sim/economia.js';
 import { INTERIOR, aLocal, aMundo, dentroInterior, localAbierto, techoInterior } from '../sim/interiors.js';
 import { InteriorFronts, InteriorView } from '../render/interiorBuilder.js';
 
@@ -35,7 +36,7 @@ const CAM_DIST = 2.6;
 const CAM_SUBE = 0.12;
 const CAM_MARGEN = 0.22;
 /** La barra: precio de un guaro ($), a cuántos m de un puesto de la barra se puede pedir, vida que da (tope 100) y sacudida leve de la cámara. */
-const GUARO_PRECIO = 20;
+const GUARO_PRECIO = 6000; // el trago de guaro
 const GUARO_RANGO = 1.8;
 const GUARO_VIDA = 4;
 const GUARO_MAREO = 0.12;
@@ -169,7 +170,7 @@ export class Interiors {
     if (pin && !st.inside && !paid && abierto) {
       g.addMoney?.(-r.cover);
       st.paidNight = night;
-      g.hud?.toast?.(`Cover de ${r.name.replace(/^(Discoteca|Salsoteca|Bar|Fonda) /, '')}: <span style="color:#ff6b6b">-$${r.cover}</span>`, 2.6);
+      g.hud?.toast?.(`Cover de ${r.name.replace(/^(Discoteca|Salsoteca|Bar|Fonda) /, '')}: <span style="color:#ff6b6b">-${pesos(r.cover)}</span>`, 2.6);
     }
     st.inside = pin;
     // Avisos del portero en la puerta cerrada.
@@ -178,10 +179,10 @@ export class Interiors {
       if (p.inVehicle) g.hud?.toast?.('Portero: en moto no entra, parce. Parquee afuera.', 2.6);
       else if (!abierto) g.hud?.toast?.(`${r.name}: cerrado. Abre de noche.`, 2.6);
       else if (armado) g.hud?.toast?.('Portero: con el fierro en la mano no entra, parce. Guárdelo y siga.', 2.8);
-      else g.hud?.toast?.(`Portero: sin los $${r.cover} del cover no entra, parce.`, 2.6);
+      else g.hud?.toast?.(`Portero: sin los ${pesos(r.cover)} del cover no entra, parce.`, 2.6);
     } else if (st.open && near && !pin && !paid && r.cover > 0 && this.t - st.msgAt > AVISO_CADA * 2) {
       st.msgAt = this.t;
-      g.hud?.toast?.(`Portero: el cover es de $${r.cover}, siga.`, 2.2);
+      g.hud?.toast?.(`Portero: el cover es de ${pesos(r.cover)}, siga.`, 2.2);
     }
   }
 
@@ -350,7 +351,7 @@ export class Interiors {
   /** Al arrimarse a la barra, el aviso de la tecla E (una vez por arrimada). */
   _avisoBarra() {
     const b = !!this._enBarra();
-    if (b && !this.barraAvisada) this.game.hud?.help?.(`Presiona E para pedir un guaro ($${GUARO_PRECIO})`, 4);
+    if (b && !this.barraAvisada) this.game.hud?.help?.(`Presiona E para pedir un guaro (${pesos(GUARO_PRECIO)})`, 4);
     this.barraAvisada = b;
   }
 
@@ -366,7 +367,7 @@ export class Interiors {
     p.money -= GUARO_PRECIO;
     p.health = Math.min(100, p.health + GUARO_VIDA);
     g.camRig?.shake?.(GUARO_MAREO);
-    g.hud?.toast?.(`<span style="color:#e8b64c">-$${GUARO_PRECIO}</span> · ¡Salud! Un guarito bien frío`, 2.5);
+    g.hud?.toast?.(`<span style="color:#e8b64c">-${pesos(GUARO_PRECIO)}</span> · ¡Salud! Un guarito bien frío`, 2.5);
     g.salonSound?.bartender?.(); // (el bartender dice algo al servir: game/salonSound.js)
     return true;
   }
