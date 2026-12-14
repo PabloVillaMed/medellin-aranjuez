@@ -366,7 +366,8 @@ export class Interiors {
     }
     p.money -= GUARO_PRECIO;
     p.health = Math.min(100, p.health + GUARO_VIDA);
-    g.camRig?.shake?.(GUARO_MAREO);
+    if (g.tomarTrago) g.tomarTrago();
+    else g.camRig?.shake?.(GUARO_MAREO);
     g.hud?.toast?.(`<span style="color:#e8b64c">-${pesos(GUARO_PRECIO)}</span> · ¡Salud! Un guarito bien frío`, 2.5);
     g.salonSound?.bartender?.(); // (el bartender dice algo al servir: game/salonSound.js)
     return true;

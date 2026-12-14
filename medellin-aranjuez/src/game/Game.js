@@ -68,6 +68,8 @@ import { playerStyle, purchaseGestures, EMOTES, nextEmote } from '../sim/animSel
 import { Hud } from '../ui/hud.js';
 import { WeaponWheel } from '../ui/weaponWheel.js';
 import { GrabadorMenu, puedeGrabar } from '../ui/grabacionCarga.js';
+import { puestoDe, venteroCerca } from './venteros.js';
+import { Embriaguez } from './embriaguez.js';
 import { buildWarmupSamples, pinPrograms, revealHidden } from '../render/warmupSamples.js';
 import { autoQuality, defaultQuality, gpuClass, probeGpuName, qualityStepDown } from '../web/platform.js';
 import { SAVE_KEY, aplicarRescate, escribirPartida, esDeVersionNueva, leerPartida, nuevaPartida, recuperarRescate, rescatePendiente } from './guardado.js';
@@ -210,6 +212,8 @@ export class Game {
     this.target = null;
     // Siguiente paso de la historia: marcado en verde, sin ruta (es opcional).
     this.storyHint = null;
+    /** Tragos encima (game/embriaguez.js): uno o dos minutos de borrachera. */
+    this.embriaguez = new Embriaguez();
     this.gang = [];
     this.godMode = false;
     this.timers = { save: 0, street: 0, gps: 0 };
@@ -769,6 +773,7 @@ export class Game {
     // Durante la entrada cinematográfica el jugador no se mueve.
     if (this.intro) for (const k of Object.keys(a)) a[k] = typeof a[k] === 'number' ? 0 : false;
     if (this.state === 'playing') {
+      this._mareo(dt, a);
       const simDt = this.wheel.open ? dt * 0.25 : dt;
       this.updatePlaying(simDt, dt, a);
     } else if (this.state === 'menu') {
@@ -997,6 +1002,7 @@ export class Game {
       vehicleSpeed: v?.state.forwardSpeed ?? 0,
       vehicleSize: v ? v.state.spec.length : 0,
       vehicleLean: v?.state.lean ?? 0,
+      mareo: this.embriaguez.t > 0 ? this._vaiven : null,
       speed: v ? 0 : p.state.speed,
       moto: !!v && (v.type === 'moto' || v.state.spec.wheels === 2 || v.state.type === 'moto'),
       aiming: p.aiming,
@@ -1342,7 +1348,7 @@ export class Game {
       aiming: (p.aiming || inv.cooldown > 0.05) && w.kind === 'gun' && !this.camRig.firstPerson,
       crouching: p.state.crouching,
       aimPitch: this.camRig.pitch,
-      style: playerStyle(p.health), // herido: cojea
+      style: playerStyle(p.health) ?? (this.embriaguez.caminaBorracho ? 'drunk' : null), // herido: cojea; prendido: de borracho
       fidget: true, // quieto un rato: mira alrededor, se rasca, bosteza...
       // El jugador, cada cuadro: viewDist es de la última cámara que lo dibujó
       // (no siempre la de juego) y, saltándose cuadros, lo que fpArms pone
@@ -1654,6 +1660,8 @@ export class Game {
   }
 
   respawn() {
+    this.embriaguez.t = 0; // (se le pasa del susto)
+    this.embriaguez.nivel = 0;
     const p = this.player;
     const h = this.city.hospital;
     const fee = Math.min(p.money, Math.max(20000, Math.round((p.money * 0.1) / 1000) * 1000));
@@ -1769,6 +1777,39 @@ export class Game {
     this.gang = [];
   }
 
+  // ================================================================ tragos
+  /** Un trago encima: uno o dos minutos prendido (game/embriaguez.js). */
+  tomarTrago() {
+    const antes = this.embriaguez.t > 0;
+    const seg = this.embriaguez.tomar();
+    this.camRig?.shake?.(0.12);
+    if (!antes) this.hud.toast('Ya se te subió el trago, parce. Pilas al volante.', 3);
+    else if (seg >= 120) this.hud.toast('Bien prendido. Mejor pedí un taxi.', 3);
+    return seg;
+  }
+
+  /** Cada cuadro jugando: el vaivén del trago en el paso, el timón, la cámara y la vista. */
+  _mareo(dt, a) {
+    const E = this.embriaguez;
+    const V = (this._vaiven ??= {});
+    if (E.t > 0) {
+      E.update(dt);
+      E.vaiven(V);
+      const p = this.player;
+      if (p.vehicle) a.steer = Math.max(-1, Math.min(1, (a.steer ?? 0) + V.timon * Math.min(1, Math.abs(p.vehicle.state.forwardSpeed ?? 0) / 6)));
+      else {
+        const m = Math.hypot(a.moveX, a.moveY);
+        if (m > 0.1) a.moveX = Math.max(-1, Math.min(1, a.moveX + V.lado * m));
+      }
+    } else V.borroso = 0;
+    // Vista borrosa (filtro del lienzo): solo cuando cambia de a poquito, que no sea cada cuadro.
+    const b = Math.round((V.borroso ?? 0) * 5) / 5;
+    if (b !== this._borroso && this.canvas?.style) {
+      this._borroso = b;
+      this.canvas.style.filter = b > 0 ? `blur(${b}px) saturate(${(1 + b * 0.25).toFixed(2)})` : '';
+    }
+  }
+
   // ================================================================ lugares
   _updatePois(dt, a) {
     const p = this.player;
@@ -1782,6 +1823,12 @@ export class Game {
         this.hud.toast(`Lugar descubierto (${this.discovered.size}/${this.city.pois.length})`);
       }
       if (d < (poi.radius ?? 3.5) + (p.inVehicle ? 3 : 0)) near = poi;
+    }
+    // A pie junto a una carreta de la calle: se le compra (game/venteros.js).
+    if (!near && !p.inVehicle) {
+      const vs = (this._venteros ??= this.city.props.filter((q) => q.type === 'vendor'));
+      const v = venteroCerca(vs, p.x, p.z);
+      if (v) near = puestoDe(v, (this._puestos ??= new WeakMap()));
     }
     if (near !== this.nearPoi) {
       this.nearPoi = near;
@@ -1808,6 +1855,7 @@ export class Game {
     if (sp) return sp;
     const m = this.missions.available(poi.id);
     if (poi.shop === 'armeria') return 'Presiona <kbd>E</kbd> para comprar armas, munición y chaleco.';
+    if (poi.type === 'ventero') return `Presiona <kbd>E</kbd> para comprarle al ventero: <b>${poi.name}</b>.`;
     if (poi.type === 'ropa') return `Presiona <kbd>E</kbd> para ver la ropa de <b>${poi.name}</b>.`;
     if (poi.type === 'food') return `Presiona <kbd>E</kbd> para pedir en <b>${poi.name}</b>${m && !this.missions.completed.has(m.id) ? ' (tienen un encargo para vos)' : ''}.`;
     if (poi.type === 'service' && poi.menu?.length) return `Presiona <kbd>E</kbd> para ver los planes de <b>${poi.name}</b>.`;
@@ -1821,7 +1869,7 @@ export class Game {
     const p = this.player;
     if (this.storyDir.onInteract(poi)) return;
     // (Un servicio con menú, como el gimnasio, también vende: shopItems arma su lista.)
-    if (poi.shop === 'armeria' || poi.type === 'food' || poi.type === 'ropa' || (poi.type === 'service' && poi.menu?.length)) return this.openShop(poi);
+    if (poi.shop === 'armeria' || poi.type === 'food' || poi.type === 'ventero' || poi.type === 'ropa' || (poi.type === 'service' && poi.menu?.length)) return this.openShop(poi);
     if (poi.id === 'hospital') {
       if (p.health >= 100) return this.hud.toast('Estás sano, parce.');
       if (p.money < PRECIO_HOSPITAL) return this.hud.toast('No te alcanza la plata.');
@@ -2025,6 +2073,7 @@ export class Game {
       }
       p.health = Math.min(100, p.health + item.heal);
       this.hud.toast(`${item.name}: +${item.heal} de salud`);
+      if (item.trago) this.tomarTrago();
     } else if (item.kind === 'mission') {
       this._handleMissionEvents(this.missions.start(item.id));
       return 'close';
@@ -2087,7 +2136,7 @@ export class Game {
     }
     if (poi?.menu) {
       // (`cosa`: lo de las cacharrerías y papelerías, que no se come: sim/interiors.js MENUS_COMERCIO.)
-      const items = poi.menu.map((f) => (f.cosa ? { kind: 'cosa', id: f.id, name: f.name, icon: 'mission', price: f.price, desc: f.desc } : { kind: 'food', id: f.id, name: f.name, icon: 'food', price: f.price, heal: f.heal, desc: `${f.desc} · +${f.heal} de salud` }));
+      const items = poi.menu.map((f) => (f.cosa ? { kind: 'cosa', id: f.id, name: f.name, icon: 'mission', price: f.price, desc: f.desc } : { kind: 'food', id: f.id, name: f.name, icon: 'food', price: f.price, heal: f.heal, trago: !!f.trago || f.id === 'cerveza', desc: `${f.desc} · +${f.heal} de salud` }));
       const m = this.missions.available(poi.id);
       if (m && !this.missions.completed.has(m.id)) items.push({ kind: 'mission', id: m.id, name: `Encargo: ${m.title}`, icon: 'mission', price: 0, desc: `Recompensa ${pesos(m.reward)}`, label: 'Aceptar' });
       return items;
