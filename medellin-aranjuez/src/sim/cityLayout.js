@@ -243,7 +243,41 @@ function generar(seed) {
   }
   // Troncos dibujados, solo para el jugador y la cámara (CAM-01: sim/arboles.js).
   city.troncos = troncosJugador(city);
+  // Más armerías por el mapa (al final: no cambian nada de lo de antes).
+  placeArmerias(city);
   return city;
+}
+
+/**
+ * Armerías repartidas por el mapa, además de El Parcero (placeServices). Van
+ * en locales que ya están asentados (tienda de dos pisos sobre una vía
+ * principal, sin local ni interior): solo cambian el color, el aviso y su
+ * punto en el mapa, así el resto de la ciudad queda igual.
+ */
+export const ARMERIAS = [
+  { id: 'armeria2', name: 'Armería La Diez', x: -420, z: 430 },
+  { id: 'armeria3', name: 'Armería El Gatillo', x: 640, z: -330 },
+  { id: 'armeria4', name: 'Armería Carabobo', x: -560, z: -520 },
+];
+
+function placeArmerias(city) {
+  const ya = city.buildings.filter((b) => b.shop === 'armeria');
+  const principal = (b) => {
+    const f = b.frame;
+    const r = roadAt(f.x + f.nx * (f.hv + GRID.sidewalk + 1.5), f.z + f.nz * (f.hv + GRID.sidewalk + 1.5), 1);
+    return r && ['secondary', 'tertiary', 'primary'].includes(MAPA.edges[r.edge]?.cls);
+  };
+  const cands = city.buildings.filter((b) => !b.gone && !b.interior && !b.shop && !b.local && !b.service && b.collide !== false && b.style === 'tienda' && b.floors === 2 && !b.height && b.frame.hu > 3 && insideMap(b.frame.x, b.frame.z, -30) && principal(b));
+  for (const a of ARMERIAS) {
+    const libres = cands.filter((b) => !b.shop && ya.every((u) => Math.hypot(b.frame.x - u.frame.x, b.frame.z - u.frame.z) > 250));
+    const arm = libres.reduce((best, b) => (!best || Math.hypot(b.frame.x - a.x, b.frame.z - a.z) < Math.hypot(best.frame.x - a.x, best.frame.z - a.z) ? b : best), null);
+    if (!arm) continue;
+    ya.push(arm);
+    Object.assign(arm, { shop: 'armeria', color: [0.25, 0.27, 0.3] });
+    const f = arm.frame;
+    city.props.push({ type: 'sign', x: f.x + f.nx * (f.hv + 0.3), z: f.z + f.nz * (f.hv + 0.3), rot: Math.atan2(f.nx, f.nz), text: a.name });
+    city.pois.push({ radius: 3.5, id: a.id, shop: 'armeria', name: a.name, desc: 'Armas y munición. Presiona E para comprar.', type: 'shop', ...sidewalkNear(city, f.x + f.nx * (f.hv + 1), f.z + f.nz * (f.hv + 1)) });
+  }
 }
 
 // ------------------------------------------------------------------ franjas
@@ -2410,7 +2444,7 @@ function placeServices(ctx) {
     Object.assign(arm, { style: 'tienda', shop: 'armeria', color: [0.25, 0.27, 0.3], floors: 2 });
     const f = arm.frame;
     addProp(ctx, { type: 'sign', x: f.x + f.nx * (f.hv + 0.3), z: f.z + f.nz * (f.hv + 0.3), rot: Math.atan2(f.nx, f.nz), text: 'Armería El Parcero' });
-    city.pois.push({ radius: 3.5, id: 'armeria', name: 'Armería El Parcero', desc: 'Armas y munición. Presiona E para comprar.', type: 'shop', ...sidewalkNear(city, f.x + f.nx * (f.hv + 1), f.z + f.nz * (f.hv + 1)) });
+    city.pois.push({ radius: 3.5, id: 'armeria', shop: 'armeria', name: 'Armería El Parcero', desc: 'Armas y munición. Presiona E para comprar.', type: 'shop', ...sidewalkNear(city, f.x + f.nx * (f.hv + 1), f.z + f.nz * (f.hv + 1)) });
   }
   const tall = pick(-430, -120);
   if (tall) {

@@ -179,26 +179,28 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // Luego el gimnasio y la cancha se asientan en un plano que sigue la loma
 // (planoSuelo: `y` y `ladera` en el prop) y sus colisiones van a la altura del
 // mundo: cambian utilería y colisión.
+// v3.21: tres armerías más al final (placeArmerias): cambian el color y el
+// aviso de tres locales y suman tres lugares; lo demás sigue igual.
 const EXPECTED = {
   4: {
-    all: '889176c494c9e265',
-    counts: [20400, 26103, 316],
-    buildings: '3dc3ec11b673022d',
-    props: 'b58d4a311ffbf82f',
+    all: '3ab4ed5c31aa80a3',
+    counts: [20400, 26106, 316],
+    buildings: 'f86d81f30c551ae0',
+    props: '0a1d68f5f2dfb919',
     parkedVehicles: '20d4ee478c9b0f02',
     blocks: '0253e50735103cd2',
-    pois: '3e45a0eeda6592b4',
+    pois: 'edad800f7183e775',
     collision: '8bedecd562d65e14',
     metro: '8ef5eeef08119bb0',
   },
   7: {
-    all: 'c167cd089bf33fe9',
-    counts: [20382, 26518, 323],
-    buildings: 'b7ac99f6f1cad524',
-    props: 'bac0cf3713f8f476',
+    all: '83c80e6f17d70b3b',
+    counts: [20382, 26521, 323],
+    buildings: '47013c3f72f4a028',
+    props: '084cb29ccb3f6b62',
     parkedVehicles: '8e9b7d531c47bcd5',
     blocks: '0253e50735103cd2',
-    pois: 'af89df7e941ffff1',
+    pois: 'fe672f74a12f0334',
     collision: '43f9cec092f827df',
     metro: '8ef5eeef08119bb0',
   },

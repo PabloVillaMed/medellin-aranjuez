@@ -18,10 +18,11 @@ const POI_STYLE = {
   shop: { color: '#d9534f', letter: '$' },
   food: { color: '#f4a261', letter: 'C' },
   service: { color: '#4f8fd9', letter: '+' },
-  mission: { color: '#e8b64c', letter: '!' },
+  // Verde: las misiones se distinguen de la ruta amarilla de la que estás haciendo.
+  mission: { color: '#5fd068', letter: '!' },
 };
 // Letras sencillas (sin emojis) dentro de cada punto del mapa.
-const POI_LETTER = { parque: 'P', iglesia: 'I', museo: 'M', botanico: 'J', explora: 'E', metro: 'M', hospital: 'H', cementerio: 'C', moravia: 'V', armeria: '$', taller: 'T', cancha: 'F', mirador: 'O', gimnasio: 'G', gimnasioParque: 'G', canchaParque: 'C' };
+const POI_LETTER = { parque: 'P', iglesia: 'I', museo: 'M', botanico: 'J', explora: 'E', metro: 'M', hospital: 'H', cementerio: 'C', moravia: 'V', armeria: '$', armeria2: '$', armeria3: '$', armeria4: '$', taller: 'T', cancha: 'F', mirador: 'O', gimnasio: 'G', gimnasioParque: 'G', canchaParque: 'C' };
 const MM_RES = 2; // el minimapa se dibuja al doble de resolución (nítido en 1440p/4K)
 
 export class Hud {
@@ -221,6 +222,9 @@ export class Hud {
     }
     for (const e of state.enemies) blip(e.x, e.z, e.police ? (Math.floor(performance.now() / 250) % 2 ? '#ff2d2d' : '#2d6bff') : '#ff3b3b', 4);
     for (const v of state.policeCars) blip(v.x, v.z, Math.floor(performance.now() / 250) % 2 ? '#2d6bff' : '#ff2d2d', 5);
+    // Misiones por tomar (verdes): solo marcadas, sin ruta hasta que las aceptas o las marcas en el mapa.
+    for (const g of state.missionGivers ?? []) blip(g.x, g.z, POI_STYLE.mission.color, 7, false, '!');
+    if (state.storyHint) blip(state.storyHint.x, state.storyHint.z, POI_STYLE.mission.color, 7, true, '!');
     if (state.target) blip(state.target.x, state.target.z, '#e8b64c', 7, true, null);
     if (state.waypoint) blip(state.waypoint.x, state.waypoint.z, '#b98ae8', 6, true, null);
     // Jugador.
@@ -316,6 +320,14 @@ export class Hud {
       ctx.arc(s.x, s.y, 8, 0, Math.PI * 2);
       ctx.fill();
     }
+    if (state.storyHint && !state.target) {
+      const s = toS(state.storyHint.x, state.storyHint.z);
+      ctx.strokeStyle = POI_STYLE.mission.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 16, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (state.target) {
       const s = toS(state.target.x, state.target.z);
       ctx.fillStyle = '#e8b64c';
@@ -339,7 +351,7 @@ export class Hud {
     ctx.stroke();
     ctx.restore();
     const dot = (c) => `<i class="dot" style="background:${c}"></i>`;
-    $('map-legend').innerHTML = `Lugares descubiertos <b>${this.game.discovered.size}/${this.game.city.pois.length}</b><span>${dot(POI_STYLE.landmark.color)}Lugares</span><span>${dot(POI_STYLE.shop.color)}Tienda</span><span>${dot(POI_STYLE.food.color)}Comida</span><span>${dot(POI_STYLE.service.color)}Servicios</span><span>${dot(POI_STYLE.mission.color)}Misiones</span>`;
+    $('map-legend').innerHTML = `Lugares descubiertos <b>${this.game.discovered.size}/${this.game.city.pois.length}</b><span>${dot(POI_STYLE.landmark.color)}Lugares</span><span>${dot(POI_STYLE.shop.color)}Tienda</span><span>${dot(POI_STYLE.food.color)}Comida</span><span>${dot(POI_STYLE.service.color)}Servicios</span><span>${dot(POI_STYLE.mission.color)}Misiones (márcalas para ver la ruta)</span><span>${dot('#e8b64c')}Misión en curso</span>`;
   }
 
   /** Punto de la pantalla -> punto del canvas del mapa completo. */
