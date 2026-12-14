@@ -226,6 +226,12 @@ export const MOTO_STEER = {
   /** Aceleración lateral máxima (g) con la tecla a fondo: latLow hasta vLow m/s y baja suave hasta latHigh en vHigh m/s (menos giro a alta velocidad; quieta la limita el ángulo del manubrio). */
   latLow: 1.05,
   latHigh: 0.85,
+  /**
+   * v3.18.1: la moto del jugador gira un 8 % más con la tecla (a pedido, sin
+   * pasar de 10 %), y la inclinación, el manubrio y el piloto se ven igual que
+   * antes: la inclinación se calcula con el giro de antes (sin este extra).
+   */
+  giroExtra: 1.08,
   vLow: 6,
   vHigh: 24,
 };
@@ -396,8 +402,8 @@ function motoSpeedBlend(speedAbs) {
 }
 
 /** Ángulo de manubrio (rad) que da la aceleración lateral máxima de MOTO_STEER a esa rapidez: tan δ = a·L / v². */
-export function motoSteerLimit(sp, speedAbs) {
-  const lat = (MOTO_STEER.latLow + (MOTO_STEER.latHigh - MOTO_STEER.latLow) * motoSpeedBlend(speedAbs)) * GRAVITY;
+export function motoSteerLimit(sp, speedAbs, extra = MOTO_STEER.giroExtra) {
+  const lat = (MOTO_STEER.latLow + (MOTO_STEER.latHigh - MOTO_STEER.latLow) * motoSpeedBlend(speedAbs)) * GRAVITY * extra;
   const vv = Math.max(speedAbs, 1);
   return Math.atan((lat * sp.wheelBase) / (vv * vv));
 }
@@ -447,7 +453,10 @@ function substep(v, input, dt, env) {
   if (!env.isPlayer) v.steerCmd = 0;
   if (sp.twoWheels && env.isPlayer) {
     // Moto del jugador (MOTO_STEER): el manubrio ya viene filtrado.
-    v.steer = riderSteer(v, clamp(input.steer, -1, 1), speedAbs, dt) * Math.min(steerLimit, motoSteerLimit(sp, speedAbs));
+    const tope = motoSteerLimit(sp, speedAbs);
+    v.steer = riderSteer(v, clamp(input.steer, -1, 1), speedAbs, dt) * Math.min(steerLimit, tope);
+    // Cuánto del giro es el extra (giroExtra): donde manda el ángulo del manubrio, nada.
+    v.giroExtra = Math.min(steerLimit, tope) / Math.min(steerLimit, motoSteerLimit(sp, speedAbs, 1));
   } else if (feel) {
     // Volante progresivo: entra más despacio a alta rapidez y vuelve al centro rápido.
     const tgt = clamp(input.steer, -1, 1) * steerLimit;
@@ -591,7 +600,7 @@ function substep(v, input, dt, env) {
   else if (sp.twoWheels) {
     // Hacia adentro de la curva según la aceleración lateral (+ = derecha);
     // casi quieta, recostada sobre el pie izquierdo del piloto.
-    const ay = vf * v.yawRate;
+    const ay = (vf * v.yawRate) / (env.isPlayer ? (v.giroExtra ?? 1) : 1);
     // (Tope suave: se acerca a leanMax sin quedarse pegada en el tope.)
     let lt = MOTO.leanMax * Math.tanh((-Math.atan(ay / GRAVITY) * MOTO.leanGain) / MOTO.leanMax);
     const sa = Math.abs(vf);

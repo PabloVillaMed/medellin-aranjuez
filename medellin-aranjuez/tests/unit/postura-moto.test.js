@@ -56,13 +56,14 @@ beforeAll(async () => {
   await cargar('personajes/jugador', 'public/models/personajes/jugador.glb');
   await cargar('personajes/animaciones', 'public/models/personajes/animaciones.glb', rig.unpackClips);
   await cargar('vehiculos/moto', 'public/models/vehiculos/moto.glb');
+  await cargar('vehiculos/moto_2t', 'public/models/vehiculos/moto_2t.glb');
   const { VehicleView } = await import('../../src/render/vehicleMesh.js');
   R = { ...rig, VehicleView };
 }, 60000);
 
 /** Monta al jugador como Game._seatPlayer y lo anima `n` cuadros con la moto a `speed` m/s. */
-function montar({ speed = 9, lean = 0, steer = 0, n = 90 } = {}) {
-  const view = new R.VehicleView('moto', { variant: 'moto' });
+function montar({ speed = 9, lean = 0, steer = 0, n = 90, variant = 'moto' } = {}) {
+  const view = new R.VehicleView('moto', { variant });
   // Sobre el piso, como en el juego (en el origen el terreno no está en y = 0).
   view.group.position.y = groundHeight(0, 0, 10);
   const scene = new THREE.Scene();
@@ -169,5 +170,42 @@ describe('postura en la moto', () => {
     expect(Math.abs(recto.local('Bip01_R_UpperArm').z - recto.local('Bip01_L_UpperArm').z)).toBeLessThan(0.02);
     const der = montar({ speed: 10, lean: -0.3 });
     expect(codo(der, 'R').y).toBeLessThan(codo(recto, 'R').y - 0.02);
+  });
+
+  // v3.18.1: la RX115 (moto_2t) salía 29 % más grande (la carrocería del modelo
+  // no llega a la rueda de adelante y se escalaba solo con ella), el sillín
+  // marcado quedaba sobre el tanque y los puños medidos eran las direccionales.
+  it('RX115: a escala, sentado detrás del tanque y con los brazos doblados al manubrio', () => {
+    const { view, ride, local } = montar({ variant: 'moto_2t' });
+    const box = new THREE.Box3().setFromObject(view.group);
+    const largo = box.max.z - box.min.z;
+    expect(largo).toBeGreaterThan(1.9);
+    expect(largo).toBeLessThan(2.0);
+    // Sillín de una RX115: unos 77 cm del piso (local, sin el terreno).
+    expect(ride.seatY).toBeGreaterThan(0.7);
+    expect(ride.seatY).toBeLessThan(0.84);
+    const pel = local('Bip01_Pelvis');
+    expect(pel.y - ride.seatY).toBeLessThan(0.07);
+    expect(pel.y - ride.seatY).toBeGreaterThan(0.0);
+    // El tanque termina hacia z = 0,15: la cadera va bien atrás de él.
+    expect(pel.z).toBeGreaterThan(0.25);
+    for (const [s, i] of [['L', 0], ['R', 1]]) {
+      // Puños en el manubrio de verdad: arriba del sillín y no allá adelante.
+      const g = ride.grips[i];
+      expect(g.y - ride.seatY).toBeGreaterThan(0.18);
+      expect(pel.z - g.z).toBeLessThan(0.65);
+      const h = local(`Bip01_${s}_UpperArm`);
+      const c = local(`Bip01_${s}_Forearm`);
+      const m = local(`Bip01_${s}_Hand`);
+      const r = h.distanceTo(m) / (h.distanceTo(c) + c.distanceTo(m));
+      expect(r).toBeLessThan(0.85);
+      expect(r).toBeGreaterThan(0.5);
+      expect(m.distanceTo(new THREE.Vector3(g.x, g.y, g.z))).toBeLessThan(0.1);
+    }
+    // La cabeza no se cae sobre el manubrio.
+    expect(local('Bip01_Head').y - ride.grips[0].y).toBeGreaterThan(0.25);
+    const sp = local('Bip01_Spine');
+    const cu = local('Bip01_Neck');
+    expect(Math.atan2(sp.z - cu.z, cu.y - sp.y)).toBeLessThan(0.8);
   });
 });

@@ -76,7 +76,10 @@ describe('motos: acelerar es avanzar hacia el frente del modelo', () => {
         return o ? new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).z : null;
       };
       for (const n of ['carroceria_vidrio', 'carroceria_faro']) if (zOf(n) !== null) expect(zOf(n), `${id} ${n}`).toBeLessThan(ride.seatZ - 0.2);
-      if (zOf('carroceria_stop') !== null) expect(zOf('carroceria_stop'), id).toBeGreaterThan(ride.seatZ - 0.1);
+      // (La malla de luces de la RX115 junta las direccionales de adelante con
+      // el stop: cuenta la luz de más atrás, no el centro.)
+      const stop = view.group.getObjectByName('carroceria_stop');
+      if (stop) expect(new THREE.Box3().setFromObject(stop).max.z, id).toBeGreaterThan(ride.seatZ + 0.25);
       // Espejos y puños (lo más alto y ancho por encima del sillín) delante de él.
       let top = null;
       const p = new THREE.Vector3();

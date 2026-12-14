@@ -157,7 +157,7 @@ const MODEL_CFG = {
   moto_urbana: { model: 'moto_urbana', uniform: true, seatAbs: { x: 0, y: 0.26, z: 0.18 }, headY: 0.86, headZ: 0.4, tailY: 0.82, tailZ: 0.07 },
   moto_xr: { model: 'moto_xr', uniform: true, seatAbs: { x: 0, y: 0.3, z: 0.1 }, headY: 0.98, headZ: 0.16, tailY: 0.92, tailZ: 0.04 },
   domicilio: { model: 'moto', uniform: true, seatAbs: { x: 0, y: 0.26, z: 0.2 }, headY: 0.9, headZ: 0.24, tailY: 0.72, tailZ: 0.08 },
-  moto_2t: { model: 'moto_2t', uniform: true, seatAbs: { x: 0, y: 0.26, z: 0.16 }, headY: 0.92, headZ: 0.22, tailY: 0.74, tailZ: 0.1 },
+  moto_2t: { model: 'moto_2t', uniform: true, largoTotal: true, gripTop: 0.27, seatAbs: { x: 0, y: 0.26, z: 0.36 }, headY: 0.95, headZ: 0.04, tailY: 0.76, tailZ: 0.07 },
   moto_enduro: { model: 'moto_enduro', uniform: true, seatAbs: { x: 0, y: 0.3, z: 0.12 }, headY: 1.0, headZ: 0.2, tailY: 0.8, tailZ: 0.1 },
   // `flip`: el GLB quedó con el frente en +Z (parabrisas, manubrio y la rueda
   // de 21" atrás; maletas adelante): scripts/assets/vehiculos.mjs convirtió
@@ -673,7 +673,9 @@ function modelTemplate(type, variant = null) {
   for (const w of wheelSrc) wheelBox.expandByObject(w);
   // Ancho sin retrovisores: el de las ruedas con un pequeño margen.
   const modelW = cfg.uniform || wheelBox.isEmpty() ? size.x : Math.min(size.x, (wheelBox.max.x - wheelBox.min.x) * 1.06);
-  const sL = spec.length / size.z;
+  // largoTotal: la carrocería no llega hasta la rueda de adelante (el guardabarros
+  // y la horquilla van aparte), así que el largo se mide con todas las piezas.
+  const sL = spec.length / (cfg.largoTotal ? new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).z : size.z);
   const sW = cfg.uniform ? sL : spec.width / modelW;
   const sH = cfg.uniform ? sL : Math.exp((1 - cfg.hBlend) * Math.log((sL + sW) / 2) + cfg.hBlend * Math.log(spec.height / bodyBox.max.y));
   const ws = cfg.uniform ? sL : (sL + sH) / 2;
