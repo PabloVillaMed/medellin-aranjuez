@@ -138,33 +138,33 @@ const MODEL_CFG = {
   // Moto: el faro y el stop se añaden como mallas (medidas ya escaladas).
   moto: { model: 'moto', uniform: true, seatAbs: { x: 0, y: 0.26, z: 0.2 }, headY: 0.9, headZ: 0.24, tailY: 0.72, tailZ: 0.08 },
   // Variantes (ver sim/vehicleVariants.js).
-  taxi_pequeno: { model: 'hatch_pequeno', hBlend: 0.3, seat: { x: -0.2, z: 0.02, drop: 1.05 } },
+  taxi_pequeno: { model: 'hatch_pequeno', hBlend: 0.3, seat: { x: -0.2, z: 0.02, drop: 1.1 } },
   taxi_sedan: { model: 'sedan_compacto', hBlend: 0.3, seat: { x: -0.21, z: 0.04, drop: 1.24 } },
   sedan_compacto: { model: 'sedan_compacto', hBlend: 0.3, seat: { x: -0.21, z: 0.04, drop: 1.24 } },
-  hatch_pequeno: { model: 'hatch_pequeno', hBlend: 0.3, seat: { x: -0.2, z: 0.02, drop: 1.05 } },
-  hatch_compacto: { model: 'hatch_compacto', hBlend: 0.3, seat: { x: -0.2, z: 0.04, drop: 1.05 } },
+  hatch_pequeno: { model: 'hatch_pequeno', hBlend: 0.3, seat: { x: -0.2, z: 0.02, drop: 1.1 } },
+  hatch_compacto: { model: 'hatch_compacto', hBlend: 0.3, seat: { x: -0.2, z: 0.04, drop: 1.07 } },
   clasico: { model: 'clasico', hBlend: 0.4, seat: { x: -0.2, z: -0.08, drop: 1.32 } },
-  suv_compacta: { model: 'suv_compacta', hBlend: 0.3, seat: { x: -0.21, z: 0.02, drop: 0.98 } },
+  suv_compacta: { model: 'suv_compacta', hBlend: 0.3, seat: { x: -0.21, z: 0.02, drop: 1.08 } },
   suv_mediana: { model: 'suv_mediana', hBlend: 0.3, seat: { x: -0.21, z: 0.0, drop: 1.08 } },
   // De trabajo: el platón, la minivan (se va sentado sobre el eje de adelante)
   // y el camión (cabina alta adelante; el techo del modelo es el del furgón).
   platon: { model: 'platon', hBlend: 0.3, seat: { x: -0.21, z: -0.1, drop: 1.12 } },
-  van: { model: 'van', hBlend: 0.3, seat: { x: -0.24, z: -0.28, drop: 0.98 } },
+  van: { model: 'van', hBlend: 0.3, seat: { x: -0.24, z: -0.28, drop: 1.08 } },
   camion: { model: 'camion', hBlend: 0.3, seat: { x: -0.22, z: -0.33, drop: 1.25 } },
   hatch_moderno: { model: 'hatch_moderno', hBlend: 0.3, seat: { x: -0.2, z: 0.03, drop: 1.08 } },
   sedan_moderno: { model: 'sedan_moderno', hBlend: 0.3, seat: { x: -0.21, z: 0.03, drop: 1.06 } },
   // Motos nuevas: puesto (z), faro y stop medidos en el modelo ya escalado.
-  moto_urbana: { model: 'moto_urbana', uniform: true, seatAbs: { x: 0, y: 0.26, z: 0.18 }, headY: 0.86, headZ: 0.4, tailY: 0.82, tailZ: 0.07 },
-  moto_xr: { model: 'moto_xr', uniform: true, seatAbs: { x: 0, y: 0.3, z: 0.1 }, headY: 0.98, headZ: 0.16, tailY: 0.92, tailZ: 0.04 },
+  moto_urbana: { model: 'moto_urbana', uniform: true, seatAbs: { x: 0, y: 0.26, z: 0.3 }, grip: { x: 0.25, y: 1.06, z: -0.27 }, peg: { x: 0.17, y: 0.29, z: -0.05 }, headY: 0.86, headZ: 0.4, tailY: 0.82, tailZ: 0.07 },
+  moto_xr: { model: 'moto_xr', uniform: true, seatAbs: { x: 0, y: 0.3, z: 0.32 }, grip: { x: 0.39, y: 1.24, z: -0.18 }, headY: 0.98, headZ: 0.16, tailY: 0.92, tailZ: 0.04 },
   domicilio: { model: 'moto', uniform: true, seatAbs: { x: 0, y: 0.26, z: 0.2 }, headY: 0.9, headZ: 0.24, tailY: 0.72, tailZ: 0.08 },
   moto_2t: { model: 'moto_2t', uniform: true, largoTotal: true, gripTop: 0.27, seatAbs: { x: 0, y: 0.26, z: 0.36 }, headY: 0.95, headZ: 0.04, tailY: 0.76, tailZ: 0.07 },
-  moto_enduro: { model: 'moto_enduro', uniform: true, seatAbs: { x: 0, y: 0.3, z: 0.12 }, headY: 1.0, headZ: 0.2, tailY: 0.8, tailZ: 0.1 },
+  moto_enduro: { model: 'moto_enduro', uniform: true, seatAbs: { x: 0, y: 0.3, z: 0.22 }, grip: { x: 0.31, y: 1.12, z: -0.3 }, headY: 1.0, headZ: 0.2, tailY: 0.8, tailZ: 0.1 },
   // `flip`: el GLB quedó con el frente en +Z (parabrisas, manubrio y la rueda
   // de 21" atrás; maletas adelante): scripts/assets/vehiculos.mjs convirtió
   // 'akttt' sin rotY y nombró las ruedas por posición. La plantilla lo gira
   // 180° y toma como delantera la rueda que queda en -Z. Si se regenera el GLB
   // con rotY: Math.PI, quitar `flip` (la prueba veh-frente lo avisa).
-  moto_tt: { model: 'moto_tt', uniform: true, flip: true, seatAbs: { x: 0, y: 0.3, z: 0.1 }, headY: 0.98, headZ: 0.2, tailY: 0.82, tailZ: 0.04 },
+  moto_tt: { model: 'moto_tt', uniform: true, flip: true, seatAbs: { x: 0, y: 0.3, z: 0.14 }, grip: { x: 0.41, y: 1.22, z: -0.4 }, headY: 0.98, headZ: 0.2, tailY: 0.82, tailZ: 0.04 },
   // Scooter: también quedó al revés (escudo, manubrio y espejos en +Z, el
   // sillín y la cola en -Z): `flip` como la TT. El puño está un poco más alto
   // que el sillín (gripTop) y los pies van en el piso (feet), no en estriberas.
@@ -404,6 +404,66 @@ function motoPass(seatZ, seatY, top, wallZ = Infinity) {
 }
 
 /**
+ * Eje del disco de una rueda, en el espacio de `marco` (por defecto el nodo
+ * de la rueda): la dirección en la que la rueda se ve más angosta (ancho de
+ * la llanta con el eje derecho; virada θ, ancho·cosθ + diámetro·senθ). Se
+ * busca cerca de X, primero de a 1° y luego de a 0,1°.
+ */
+export function ejeRueda(w, marco = w) {
+  const pts = [];
+  const p = new THREE.Vector3();
+  w.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(marco.matrixWorld).invert();
+  w.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    const a = o.geometry.attributes.position;
+    const paso = Math.max(1, Math.floor(a.count / 1200));
+    for (let i = 0; i < a.count; i += paso) pts.push(p.fromBufferAttribute(a, i).applyMatrix4(m).clone());
+  });
+  if (pts.length < 30) return null;
+  const d = new THREE.Vector3();
+  const ancho = (yaw, pitch) => {
+    d.set(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw) * Math.cos(pitch));
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const q of pts) {
+      const t = q.dot(d);
+      if (t < lo) lo = t;
+      if (t > hi) hi = t;
+    }
+    return hi - lo;
+  };
+  let best = { yaw: 0, pitch: 0, w: ancho(0, 0) };
+  const buscar = (cy, cp, paso, n) => {
+    const base = best;
+    for (let i = -n; i <= n; i++)
+      for (let j = -n; j <= n; j++) {
+        const yaw = cy + i * paso;
+        const pitch = cp + j * paso;
+        const wv = ancho(yaw, pitch);
+        if (wv < best.w - 1e-6) best = { yaw, pitch, w: wv };
+      }
+    return best !== base;
+  };
+  const g = THREE.MathUtils.degToRad;
+  buscar(0, 0, g(1.5), 30);
+  buscar(best.yaw, best.pitch, g(0.15), 10);
+  return { eje: new THREE.Vector3(Math.cos(best.yaw) * Math.cos(best.pitch), Math.sin(best.pitch), -Math.sin(best.yaw) * Math.cos(best.pitch)), angulo: Math.acos(Math.cos(best.yaw) * Math.cos(best.pitch)) };
+}
+
+/**
+ * Algunos modelos traen la rueda ya virada (o con caída) en el GLB y, rodando
+ * sobre el eje X, se bambolea. Devuelve el giro que lleva el eje del disco al
+ * eje X, o null si ya está derecho (menos de 0,5°).
+ */
+function enderezarRueda(w) {
+  const r = ejeRueda(w);
+  if (!r || r.angulo < THREE.MathUtils.degToRad(0.5)) return null;
+  return new THREE.Quaternion().setFromUnitVectors(r.eje, new THREE.Vector3(1, 0, 0));
+}
+
+/**
  * Puntos de manejo de la moto medidos en el modelo ya escalado (espacio del
  * vehículo, frente en -Z): superficie del asiento, puños del manubrio (los
  * extremos del manubrio, por debajo de los espejos), estriberas del piloto y
@@ -457,9 +517,17 @@ function motoRidePoints(body, seat, box, cfg = {}) {
     // (Para recalcular el paso con algo agregado después, como la caja de domicilios.)
     profile: top,
     // El puño ocupa los últimos ~12 cm del manubrio: la mano va en su centro.
-    grips: [inset(grip[0], 0.07, { x: -0.34, y: 1.07, z: -0.32 }), inset(grip[1], 0.07, { x: 0.34, y: 1.07, z: -0.32 })],
+    // `cfg.grip` / `cfg.peg` (lado derecho, se reflejan): donde el modelo
+    // engaña a la medida (manubrio alto y cerca del sillín de las doble
+    // propósito, cubremanos, máscara del farol, escape a la altura de la
+    // estribera), el punto va escrito, sacado del modelo (v3.25.0).
+    grips: cfg.grip ? [{ ...cfg.grip, x: -cfg.grip.x }, { ...cfg.grip }] : [inset(grip[0], 0.07, { x: -0.34, y: 1.07, z: -0.32 }), inset(grip[1], 0.07, { x: 0.34, y: 1.07, z: -0.32 })],
     // Scooter: los pies van en el piso (cfg.feet), no en estriberas.
-    pegs: cfg.feet ? [{ ...cfg.feet, x: -cfg.feet.x }, { ...cfg.feet }] : [inset(peg[0], 0.05, { x: -0.19, y: 0.32, z: 0.1 }), inset(peg[1], 0.05, { x: 0.19, y: 0.32, z: 0.1 })],
+    pegs: cfg.feet
+      ? [{ ...cfg.feet, x: -cfg.feet.x }, { ...cfg.feet }]
+      : cfg.peg
+        ? [{ ...cfg.peg, x: -cfg.peg.x }, { ...cfg.peg }]
+        : [inset(peg[0], 0.05, { x: -0.19, y: 0.32, z: 0.1 }), inset(peg[1], 0.05, { x: 0.19, y: 0.32, z: 0.1 })],
   };
 }
 
@@ -710,7 +778,17 @@ function modelTemplate(type, variant = null) {
     const wb = new THREE.Box3().setFromObject(w);
     const r = (wb.max.y - wb.min.y) / 2;
     const content = new THREE.Group();
-    for (const c of w.children) content.add(c.clone(true));
+    // Algunos modelos traen la rueda de adelante ya virada (o con caída) en el
+    // GLB: rodando sobre el eje X se bambolea. Se endereza el disco (v3.25.0).
+    // (Las motos no: el piñón y el disco de freno corridos a un lado engañan
+    // la medida y sus ruedas vienen derechas.)
+    const derecha = type === 'moto' ? null : enderezarRueda(w);
+    const disco = derecha ? new THREE.Group() : content;
+    if (derecha) {
+      disco.quaternion.copy(derecha);
+      content.add(disco);
+    }
+    for (const c of w.children) disco.add(c.clone(true));
     content.traverse((o) => {
       if (o.isMesh) {
         const key = o.material.name;
