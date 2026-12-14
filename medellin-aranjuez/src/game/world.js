@@ -8,6 +8,7 @@ import { createVehicleState, stepVehicle, vehicleObb, exitPoint, emptyDriveInput
 import { RoadGraph, autopilot, lanePoint, obstacleAhead } from '../sim/roadNav.js';
 import { createPed, nearestBlock, stepPed, PED } from '../sim/pedAI.js';
 import { CHOQUE, choqueJugadorPeaton } from '../sim/choquePeaton.js';
+import { ENCUENTRO, buscarEncuentros, gestoEncuentro } from '../sim/encuentros.js';
 import { NAV_FRAME_MS, PedNav, buildPedGraph } from '../sim/pedNav.js';
 import { pointInPoly } from '../sim/geom2d.js';
 import { Group, Vector3 } from 'three';
@@ -239,7 +240,7 @@ export class World {
     for (const p of this.city.props) {
       const fx = Math.sin(p.rot ?? 0);
       const fz = Math.cos(p.rot ?? 0);
-      if (p.type === 'vendor') this.fixedSpots.push({ x: p.x - fx * 0.85, z: p.z - fz * 0.85, yaw: (p.rot ?? 0) + Math.PI, sit: false, ped: null });
+      if (p.type === 'vendor') this.fixedSpots.push({ x: p.x - fx * 0.85, z: p.z - fz * 0.85, yaw: (p.rot ?? 0) + Math.PI, sit: false, ped: null, carreta: { x: p.x + fx * 0.9, z: p.z + fz * 0.9 } });
       // El de la caseta del parque atiende parado al costado (a lo largo: (fz, -fx)), mirando al sendero.
       else if (p.type === 'casetaParque') this.fixedSpots.push({ x: p.x + fz * 1.2 + fx * 0.3, z: p.z - fx * 1.2 + fz * 0.3, yaw: p.rot + Math.PI, sit: false, ped: null });
       else if (p.type === 'chair' && spotRng.chance(0.45)) this.fixedSpots.push({ x: p.x, z: p.z, yaw: (p.rot ?? 0) + Math.PI, sit: true, ped: null });
@@ -770,6 +771,15 @@ export class World {
     fast.length = 0;
     // (La moto que se cae sin piloto no atropella: el que se cayó queda al lado.)
     for (const v of this.vehicles) if (Math.abs(v.state.forwardSpeed) >= 3.5 && !v.state.fallen) fast.push(v);
+    // Vecinos que se cruzan y se paran a hablar; gente que le compra al ventero (sim/encuentros.js).
+    this._encNow = (this._encNow ?? 0) + dt;
+    this._encT = (this._encT ?? 0) - dt;
+    if (this._encT <= 0) {
+      this._encT = ENCUENTRO.cada;
+      const puestos = (this._puestosVenta ??= this.fixedSpots.filter((sp) => sp.carreta).map((sp) => ({ x: sp.carreta.x, z: sp.carreta.z, spot: sp, ped: null, ocupado: 0 })));
+      for (const v of puestos) v.ped = v.spot.ped;
+      buscarEncuentros(this.peds, puestos, () => this.rng.next(), this._encNow, player.x, player.z);
+    }
     for (const p of this.peds) {
       const s = p.sim;
       const d = dist2D(s.x, s.z, player.x, player.z);
@@ -908,6 +918,15 @@ export class World {
    * giro del cuello). Después pierde el interés hasta que se aleje.
    */
   _lookAt(p, s, dt, player) {
+    // Hablando con alguien en la calle (o comprándole al ventero): lo mira a la cara.
+    const o = s.encuentro?.otro;
+    if (o && p.alive) {
+      const t = (this._lookPt ??= { x: 0, y: 0, z: 0 });
+      t.x = o.sim.x;
+      t.y = (o.y ?? p.y) + 1.55;
+      t.z = o.sim.z;
+      return t;
+    }
     if (!p.alive || p.faction !== 'civil' || s.mode === 'flee' || player.inVehicle || player.dead) {
       p.lookT = 0;
       return null;
@@ -941,6 +960,20 @@ export class World {
       p.activity = s.fixed ? (p.fixedActivity ?? null) : s.mode === 'idle' ? standingActivity(p.id, p.stops) : s.mode === 'walk' || s.mode === 'goto' ? walkingActivity(p.id, p.stops) : null;
     }
     const u = alive ? (dlg?.speechOf?.(p) ?? null) : null;
+    // Encuentro en la calle (sim/encuentros.js): se acaba cuando el peatón vuelve a caminar o se asusta.
+    if (s.encuentro && (s.mode !== 'idle' || !alive)) s.encuentro = null;
+    const enc = alive && !u && s.encuentro ? gestoEncuentro(s.encuentro, this._encNow ?? 0) : null;
+    if (enc?.gesto) {
+      s.encuentro.gesto = true;
+      if (p.rig.hasClip(enc.gesto)) p.rig.play(enc.gesto, { fadeIn: 0.25 });
+    }
+    // El ventero atiende al que le compra: lo saluda y le habla.
+    const atiende = alive && !u && p.atiende && (this._encNow ?? 0) < p.atiende.hasta ? p.atiende : null;
+    if (p.atiende && !atiende) p.atiende = null;
+    if (atiende && !atiende.saludo) {
+      atiende.saludo = true;
+      if (p.rig.hasClip('wave')) p.rig.play('wave', { fadeIn: 0.25 });
+    }
     if (u !== p.lastSpeech) {
       p.lastSpeech = u;
       const g = u && !(alive && p.weapon && (p.faction === 'police' || s.hostile)) ? speechGesture(u.line.cat) : null;
@@ -955,6 +988,10 @@ export class World {
     const enGuardia = alive && !!p.weapon && (p.faction === 'police' || s.hostile || s.mode === 'attack');
     if (u && enGuardia) upper = null;
     else if (u) upper = speechGesture(u.line.cat).upper;
+    else if (enc) {
+      upper = enc.upper ?? null;
+      if (enc.escucha && !p.rig.gesture && Math.random() < dt * (enc.risa ? 0.35 : 0.15)) p.rig.play(enc.risa && Math.random() < 0.6 ? 'laugh' : 'nod', { fadeIn: 0.3 });
+    } else if (atiende) upper = 'talk';
     else if (listening) {
       upper = 'listen';
       // (Azar visual con Math.random: no gasta el generador de la simulación.)
