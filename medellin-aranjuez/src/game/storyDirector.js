@@ -125,7 +125,8 @@ export class StoryDirector {
     const u = { id, done: false, t: 0, dur: 1.2 + line.text.length * 0.062, node: null };
     this.speaking = u;
     this._showSub(who.name, line.text);
-    this._buffer(id).then((buf) => {
+    // (`sinVoz`: el texto cambió y la voz grabada ya no dice lo mismo: solo subtítulo.)
+    (line.sinVoz ? Promise.resolve(null) : this._buffer(id)).then((buf) => {
       const a = this.game.audio;
       if (u.done || !buf || !a?.ctx || !a.master) return;
       const src = a.ctx.createBufferSource();

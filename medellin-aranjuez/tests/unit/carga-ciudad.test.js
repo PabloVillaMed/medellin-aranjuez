@@ -181,24 +181,24 @@ const PARTS = ['buildings', 'props', 'parkedVehicles', 'blocks', 'pois', 'collis
 // mundo: cambian utilería y colisión.
 const EXPECTED = {
   4: {
-    all: '0cbc9f0ee66d8b84',
+    all: '889176c494c9e265',
     counts: [20400, 26103, 316],
     buildings: '3dc3ec11b673022d',
     props: 'b58d4a311ffbf82f',
     parkedVehicles: '20d4ee478c9b0f02',
     blocks: '0253e50735103cd2',
-    pois: '0bd982eeaa292035',
+    pois: '3e45a0eeda6592b4',
     collision: '8bedecd562d65e14',
     metro: '8ef5eeef08119bb0',
   },
   7: {
-    all: '5cd40a3a9dedbac6',
+    all: 'c167cd089bf33fe9',
     counts: [20382, 26518, 323],
     buildings: 'b7ac99f6f1cad524',
     props: 'bac0cf3713f8f476',
     parkedVehicles: '8e9b7d531c47bcd5',
     blocks: '0253e50735103cd2',
-    pois: 'cf40d57e02a93044',
+    pois: 'af89df7e941ffff1',
     collision: '43f9cec092f827df',
     metro: '8ef5eeef08119bb0',
   },

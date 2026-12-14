@@ -30,7 +30,7 @@ describe('catálogo de ropa paisa', () => {
       // Lo oculto (la ropa gastada de los habitantes de calle) no se vende.
       if (r.hidden) expect(ROPA_STORES && Object.keys(ROPA_STORES).every((s) => !storeCatalog(s).some((x) => x.id === r.id)), r.id).toBe(true);
       else expect(r.price).toBeGreaterThan(0);
-      expect(r.price).toBeLessThanOrEqual(400); // ropa: más barata que una pistola ($800)
+      expect(r.price).toBeLessThanOrEqual(400000); // ropa: más barata que una pistola ($400.000)
       expect(r.name.length).toBeGreaterThan(3);
     }
     // De todo lo que se pidió: gorras planas y curvas, busos, camisetas de
@@ -72,7 +72,7 @@ describe('catálogo de ropa paisa', () => {
     const w = newWardrobe();
     const item = storeCatalog('gorras52').find((r) => r.id === 'gorra-plana-roja');
     expect(buyOrWear(w, item, 10).ok).toBe(false);
-    const r = buyOrWear(w, item, 500);
+    const r = buyOrWear(w, item, 500000);
     expect(r.ok).toBe(true);
     expect(r.cost).toBe(item.price);
     expect(r.wardrobe.outfit.cabeza).toBe('gorra-plana-roja');
@@ -83,7 +83,7 @@ describe('catálogo de ropa paisa', () => {
 
   it('guardar y cargar la pinta (y limpiar guardados dañados)', () => {
     let w = newWardrobe();
-    for (const id of ['gorra-curva-azul', 'camiseta-verdiblanca', 'sudadera-negra', 'chanclas', 'cadena-dorada', 'canguro-negro', 'gafas-espejo']) w = buyOrWear(w, { ...ROPA_BY_ID[id] }, 9999).wardrobe;
+    for (const id of ['gorra-curva-azul', 'camiseta-verdiblanca', 'sudadera-negra', 'chanclas', 'cadena-dorada', 'canguro-negro', 'gafas-espejo']) w = buyOrWear(w, { ...ROPA_BY_ID[id] }, 9999999).wardrobe;
     const saved = JSON.parse(JSON.stringify(serializeWardrobe(w)));
     const back = deserializeWardrobe(saved);
     expect(back.outfit).toEqual(w.outfit);

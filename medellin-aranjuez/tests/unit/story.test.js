@@ -44,24 +44,24 @@ describe('historia: capítulo 1', () => {
     expect(s.update({ completed: new Set(), money: 0 })).toEqual([]); // sin empezar
     s.start();
     const done = new Set();
-    let evs = s.update({ completed: done, money: 500 });
+    let evs = s.update({ completed: done, money: 100000 });
     expect(s.current.id).toBe('plata');
     // El objetivo no queda marcado en el mapa: no tiene lugar.
     expect(evs[0]).toMatchObject({ type: 'objective', poi: null });
-    expect(evs[0].text).toContain('$500');
-    expect(s.update({ completed: done, money: 500 })).toEqual([]); // no repite
+    expect(evs[0].text).toContain('$100.000');
+    expect(s.update({ completed: done, money: 100000 })).toEqual([]); // no repite
     expect(s.pendingMission).toBeNull();
     // Hablar con la abuela antes de tiempo no cuenta.
-    expect(s.talk('abuela', 1900)).toEqual([]);
-    evs = s.update({ completed: done, money: 5200 });
+    expect(s.talk('abuela', 380000)).toEqual([]);
+    evs = s.update({ completed: done, money: 1040000 });
     expect(s.current.id).toBe('pagar');
     expect(evs[0]).toMatchObject({ type: 'objective', poi: 'abuela' });
     // Si gasta la plata, vuelve a juntarla.
-    s.update({ completed: done, money: 4000 });
+    s.update({ completed: done, money: 800000 });
     expect(s.current.id).toBe('plata');
-    s.update({ completed: done, money: 6000 });
-    expect(kinds(s.talk('parque', 6000))).toEqual([]);
-    expect(kinds(s.talk('abuela', 6000))).toEqual(['pay', 'chapterEnd']);
+    s.update({ completed: done, money: 1200000 });
+    expect(kinds(s.talk('parque', 1200000))).toEqual([]);
+    expect(kinds(s.talk('abuela', 1200000))).toEqual(['pay', 'chapterEnd']);
     expect(s.done).toBe(true);
     expect(s.current).toBeNull();
   });
@@ -69,7 +69,7 @@ describe('historia: capítulo 1', () => {
   it('se guarda y se recupera (también las partidas de antes, que empezaban con Don Óscar)', () => {
     const s = new StorySystem(CHAPTERS);
     s.start();
-    s.update({ completed: new Set(), money: 6000 });
+    s.update({ completed: new Set(), money: 1200000 });
     const t = new StorySystem(CHAPTERS);
     t.restore(JSON.parse(JSON.stringify(s.serialize())));
     expect(t.current.id).toBe('pagar');
@@ -86,8 +86,8 @@ describe('historia: capítulos 2 y 3', () => {
   it('sigue con el capítulo 2: Don Faber, los cobradores, las firmas y la abuela', () => {
     const s = new StorySystem(CHAPTERS);
     s.start();
-    s.update({ completed: new Set(), money: 6000 });
-    s.talk('abuela', 6000);
+    s.update({ completed: new Set(), money: 1200000 });
+    s.talk('abuela', 1200000);
     expect(s.hasNext).toBe(true);
     expect(s.nextChapter()).toBe(true);
     expect(s.chapter.id).toBe('cap2');

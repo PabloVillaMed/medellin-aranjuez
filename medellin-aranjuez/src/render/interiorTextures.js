@@ -7,6 +7,7 @@
 // necesita, y queda en caché (no hay imágenes externas ni marcas reales).
 
 import * as THREE from 'three';
+import { pesos } from '../sim/economia.js';
 import { canvas, noise, stains, toTexture } from './textures.js';
 import { makeRng } from '../sim/rng.js';
 
@@ -642,7 +643,7 @@ function menuTablero(g, w, h, rng, { fondo, titulo, items, tinta, acento }) {
     g.fillText(it.name, 30, y);
     g.textAlign = 'right';
     g.fillStyle = acento;
-    g.fillText('$' + it.price, w - 30, y);
+    g.fillText(pesos(it.price), w - 30, y);
     // Puntos guía entre el nombre y el precio.
     g.fillStyle = 'rgba(255,255,255,0.25)';
     const x0 = 30 + g.measureText(it.name).width;

@@ -40,7 +40,7 @@ import {
 } from '../../src/sim/companions.js';
 
 // Contexto de un paso de la cita: el jugador manejando, quieto y en un lugar solo.
-const tranquilo = (extra = {}) => ({ sentada: true, abajo: false, enCarro: true, muerto: false, vel: 0, peatones: 0, policia: false, buscado: 0, disparo: null, choque: 0, plata: 1000, ...extra });
+const tranquilo = (extra = {}) => ({ sentada: true, abajo: false, enCarro: true, muerto: false, vel: 0, peatones: 0, policia: false, buscado: 0, disparo: null, choque: 0, plata: 200000, ...extra });
 const correr = (c, seg, ctx, dt = 0.05) => {
   const evs = [];
   for (let t = 0; t < seg - 1e-9; t += dt) {

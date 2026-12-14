@@ -45,7 +45,7 @@ export const STORY_LINES = [
   { id: 'intro-02', who: 'santi', text: 'La 92, las mandingas, la iglesia… hasta el olor es el mismo.', tts: 'La noventa y dos, las mandingas, la iglesia… hasta el olor es el mismo.', style: 'calmo' },
   { id: 'intro-03', who: 'rosa', text: '¡Ay, Dios mío! ¡Santiago! ¿Usted por qué no me avisó que venía, mijo?', style: 'emocion' },
   { id: 'intro-04', who: 'santi', text: 'Quería darle la sorpresa, abuela. ¿Y cómo va la tienda?' },
-  { id: 'intro-05', who: 'rosa', text: 'Mal, mijo. El dueño del local quiere el arriendo atrasado: cinco mil barras, o nos saca a fin de mes.' },
+  { id: 'intro-05', who: 'rosa', text: 'Mal, mijo. El dueño del local quiere el arriendo atrasado: un millón de pesos, o nos saca a fin de mes.', sinVoz: true },
   { id: 'intro-06', who: 'santi', text: 'Tranquila, abuela. Yo le consigo esa plata.' },
   { id: 'intro-07', who: 'rosa', text: 'Don Óscar, el de Mandingas La 92, siempre necesita quién le haga los domicilios. Y en el barrio nunca falta un encargo.', tts: 'Don Óscar, el de Mandingas la noventa y dos, siempre necesita quién le haga los domicilios. Y en el barrio nunca falta un encargo.' },
   // El raponazo, al final de la cinemática.
@@ -107,10 +107,10 @@ export const storyVoiceFile = (id) => `sounds/historia/${id}.ogg`;
 export const CHAPTER_1 = {
   id: 'cap1',
   title: 'Capítulo 1: El regreso',
-  rent: 5000,
+  rent: 1000000,
   steps: [
-    { id: 'plata', kind: 'money', amount: 5000, text: 'Reúne $5.000 para el arriendo de Doña Rosa', hint: 'Como quieras: los encargos <b class="hl">!</b> del mapa dan plata (Don Óscar, en Mandingas La 92, siempre necesita domiciliario) y descubrir lugares también.' },
-    { id: 'pagar', kind: 'talk', poi: 'abuela', pay: 5000, text: 'Lleva la plata a tu abuela en la Tienda Doña Rosa', prompt: 'darle la plata del arriendo a tu abuela ($5.000)' },
+    { id: 'plata', kind: 'money', amount: 1000000, text: 'Reúne $1.000.000 para el arriendo de Doña Rosa', hint: 'Como quieras: los encargos <b class="hl">!</b> del mapa dan plata (Don Óscar, en Mandingas La 92, siempre necesita domiciliario) y descubrir lugares también.' },
+    { id: 'pagar', kind: 'talk', poi: 'abuela', pay: 1000000, text: 'Lleva la plata a tu abuela en la Tienda Doña Rosa', prompt: 'darle la plata del arriendo a tu abuela ($1.000.000)' },
   ],
   finale: {
     lines: ['final-01', 'final-03', 'final-02'],

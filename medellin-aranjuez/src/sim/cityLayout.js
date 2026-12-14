@@ -2446,9 +2446,9 @@ export const LOCAL_SPOTS = [
     at: [300, -250],
     desc: 'Las papas mandingas de toda la vida, en la 92 con la 50B. Se hace fila hasta de noche.',
     menu: [
-      { id: 'mandingas', name: 'Papas mandingas', desc: 'Papita criolla con salsa de la casa', price: 45, heal: 35 },
-      { id: 'salchipapa', name: 'Salchipapa', desc: 'Con queso rallado y salsas', price: 60, heal: 50 },
-      { id: 'gaseosa', name: 'Gaseosa helada', desc: 'Pa bajar las papas', price: 15, heal: 10 },
+      { id: 'mandingas', name: 'Papas mandingas', desc: 'Papita criolla con salsa de la casa', price: 15000, heal: 35 },
+      { id: 'salchipapa', name: 'Salchipapa', desc: 'Con queso rallado y salsas', price: 18000, heal: 50 },
+      { id: 'gaseosa', name: 'Gaseosa helada', desc: 'Pa bajar las papas', price: 3000, heal: 10 },
     ],
   },
   {
@@ -2457,8 +2457,8 @@ export const LOCAL_SPOTS = [
     at: [158, -505],
     desc: 'La otra sede, sobre la 51 subiendo hacia la 94.',
     menu: [
-      { id: 'mandingas', name: 'Papas mandingas', desc: 'Papita criolla con salsa de la casa', price: 45, heal: 35 },
-      { id: 'gaseosa', name: 'Gaseosa helada', desc: 'Pa bajar las papas', price: 15, heal: 10 },
+      { id: 'mandingas', name: 'Papas mandingas', desc: 'Papita criolla con salsa de la casa', price: 15000, heal: 35 },
+      { id: 'gaseosa', name: 'Gaseosa helada', desc: 'Pa bajar las papas', price: 3000, heal: 10 },
     ],
   },
   {
@@ -2467,8 +2467,8 @@ export const LOCAL_SPOTS = [
     at: [272, -332],
     desc: 'Granizados y capuchinos en la 50C, a una cuadra de la 92.',
     menu: [
-      { id: 'granizado', name: 'Granizado de mora', desc: 'Con leche condensada y galleta', price: 35, heal: 20 },
-      { id: 'capuchino', name: 'Capuchino helado', desc: 'Café, hielo raspado y crema', price: 40, heal: 25 },
+      { id: 'granizado', name: 'Granizado de mora', desc: 'Con leche condensada y galleta', price: 8000, heal: 20 },
+      { id: 'capuchino', name: 'Capuchino helado', desc: 'Café, hielo raspado y crema', price: 9000, heal: 25 },
     ],
   },
   {
@@ -2477,8 +2477,8 @@ export const LOCAL_SPOTS = [
     at: [154, -261],
     desc: 'Salchipapas en la esquina de la 92 con la 51.',
     menu: [
-      { id: 'salchipapa', name: 'Salchipapa mediana', desc: 'Papa, salchicha, queso y salsas', price: 55, heal: 45 },
-      { id: 'perro', name: 'Perro caliente', desc: 'Con papitas trituradas por encima', price: 45, heal: 35 },
+      { id: 'salchipapa', name: 'Salchipapa mediana', desc: 'Papa, salchicha, queso y salsas', price: 15000, heal: 45 },
+      { id: 'perro', name: 'Perro caliente', desc: 'Con papitas trituradas por encima', price: 10000, heal: 35 },
     ],
   },
   {
@@ -2487,9 +2487,9 @@ export const LOCAL_SPOTS = [
     at: [405, -235],
     desc: 'Pandebonos y buñuelos recién salidos del horno.',
     menu: [
-      { id: 'pandebono', name: 'Pandebono', desc: 'Calientico, con tinto', price: 20, heal: 15 },
-      { id: 'bunuelo', name: 'Buñuelo', desc: 'Redondito y dorado', price: 20, heal: 15 },
-      { id: 'tinto', name: 'Tinto', desc: 'El café de la esquina', price: 10, heal: 5 },
+      { id: 'pandebono', name: 'Pandebono', desc: 'Calientico, con tinto', price: 2000, heal: 15 },
+      { id: 'bunuelo', name: 'Buñuelo', desc: 'Redondito y dorado', price: 2000, heal: 15 },
+      { id: 'tinto', name: 'Tinto', desc: 'El café de la esquina', price: 1000, heal: 5 },
     ],
   },
   {
@@ -2498,8 +2498,8 @@ export const LOCAL_SPOTS = [
     at: [614, -386],
     desc: 'Almuerzo corrientazo y bandeja paisa cerca del parque de Aranjuez.',
     menu: [
-      { id: 'bandeja', name: 'Bandeja paisa', desc: 'Frijoles, arroz, chicharrón, huevo, arepa y tajada', price: 120, heal: 100 },
-      { id: 'corrientazo', name: 'Almuerzo del día', desc: 'Sopa, seco y jugo', price: 70, heal: 60 },
+      { id: 'bandeja', name: 'Bandeja paisa', desc: 'Frijoles, arroz, chicharrón, huevo, arepa y tajada', price: 32000, heal: 100 },
+      { id: 'corrientazo', name: 'Almuerzo del día', desc: 'Sopa, seco y jugo', price: 15000, heal: 60 },
     ],
   },
   {
@@ -2508,8 +2508,8 @@ export const LOCAL_SPOTS = [
     at: [-289, -146],
     desc: 'Café de barrio con parva y chocolate.',
     menu: [
-      { id: 'migao', name: 'Migao', desc: 'Chocolate con queso y pan desmigado', price: 35, heal: 25 },
-      { id: 'tinto', name: 'Tinto', desc: 'El café de la esquina', price: 10, heal: 5 },
+      { id: 'migao', name: 'Migao', desc: 'Chocolate con queso y pan desmigado', price: 7000, heal: 25 },
+      { id: 'tinto', name: 'Tinto', desc: 'El café de la esquina', price: 1000, heal: 5 },
     ],
   },
   {
@@ -2518,8 +2518,8 @@ export const LOCAL_SPOTS = [
     at: [121, -73],
     desc: 'Panadería de la Cl. 90 cerca de San Cayetano.',
     menu: [
-      { id: 'pandequeso', name: 'Pan de queso', desc: 'Recién horneado', price: 20, heal: 15 },
-      { id: 'tinto', name: 'Tinto', desc: 'El café de la esquina', price: 10, heal: 5 },
+      { id: 'pandequeso', name: 'Pan de queso', desc: 'Recién horneado', price: 2000, heal: 15 },
+      { id: 'tinto', name: 'Tinto', desc: 'El café de la esquina', price: 1000, heal: 5 },
     ],
   },
   {
@@ -2528,8 +2528,8 @@ export const LOCAL_SPOTS = [
     at: [-323, 709],
     desc: 'Empanadas y pollo asado en Moravia.',
     menu: [
-      { id: 'empanada', name: 'Empanadas con ají', desc: 'Tres empanaditas de papa y carne', price: 30, heal: 25 },
-      { id: 'pollo', name: 'Cuarto de pollo', desc: 'Asado, con arepa y papa', price: 80, heal: 70 },
+      { id: 'empanada', name: 'Empanadas con ají', desc: 'Tres empanaditas de papa y carne', price: 7500, heal: 25 },
+      { id: 'pollo', name: 'Cuarto de pollo', desc: 'Asado, con arepa y papa', price: 16000, heal: 70 },
     ],
   },
   {
@@ -2537,7 +2537,7 @@ export const LOCAL_SPOTS = [
     name: 'Arepas de Chócolo Doña Marleny',
     near: ['parque', -22, 24],
     desc: 'Arepa de chócolo con quesito, junto al parque.',
-    menu: [{ id: 'chocolo', name: 'Arepa de chócolo', desc: 'Con mantequilla y quesito', price: 40, heal: 30 }],
+    menu: [{ id: 'chocolo', name: 'Arepa de chócolo', desc: 'Con mantequilla y quesito', price: 8000, heal: 30 }],
   },
   {
     id: 'cholados',
@@ -2545,8 +2545,8 @@ export const LOCAL_SPOTS = [
     near: ['cancha', 18, 20],
     desc: 'Cholados, salpicón y obleas para después del partido.',
     menu: [
-      { id: 'cholado', name: 'Cholado', desc: 'Hielo, fruta picada, lechera y coco', price: 40, heal: 25 },
-      { id: 'oblea', name: 'Oblea', desc: 'Con arequipe y queso', price: 20, heal: 10 },
+      { id: 'cholado', name: 'Cholado', desc: 'Hielo, fruta picada, lechera y coco', price: 9000, heal: 25 },
+      { id: 'oblea', name: 'Oblea', desc: 'Con arequipe y queso', price: 6000, heal: 10 },
     ],
   },
   {
@@ -2555,8 +2555,8 @@ export const LOCAL_SPOTS = [
     near: ['consuelo', 25, 25],
     desc: 'Chicharrón, morcilla, chorizo y arepa de la parrilla.',
     menu: [
-      { id: 'chicharron', name: 'Chicharrón con arepa', desc: 'Carnudo y crocante', price: 60, heal: 50 },
-      { id: 'chorizo', name: 'Chorizo con arepa', desc: 'Con limón', price: 35, heal: 30 },
+      { id: 'chicharron', name: 'Chicharrón con arepa', desc: 'Carnudo y crocante', price: 12000, heal: 50 },
+      { id: 'chorizo', name: 'Chorizo con arepa', desc: 'Con limón', price: 7000, heal: 30 },
     ],
   },
   {
@@ -2565,8 +2565,8 @@ export const LOCAL_SPOTS = [
     at: [470, -250],
     desc: 'Billar, parqués y música de cantina.',
     menu: [
-      { id: 'gaseosa', name: 'Gaseosa', desc: 'Bien fría', price: 15, heal: 10 },
-      { id: 'tinto', name: 'Tinto', desc: 'Pa aguantar la partida', price: 10, heal: 5 },
+      { id: 'gaseosa', name: 'Gaseosa', desc: 'Bien fría', price: 3000, heal: 10 },
+      { id: 'tinto', name: 'Tinto', desc: 'Pa aguantar la partida', price: 1000, heal: 5 },
     ],
   },
   // (v3.13: se entra; el menú es el de las carnicerías, sim/interiors.js.)
@@ -2580,9 +2580,9 @@ export const LOCAL_SPOTS = [
     chair: true,
     desc: 'La tienda de tu abuela, a una cuadra del parque: tinto, pan y la cuenta fiada del barrio.',
     menu: [
-      { id: 'tinto', name: 'Tinto de la abuela', desc: 'Con panela, como siempre', price: 5, heal: 10 },
-      { id: 'pandequeso', name: 'Pan de queso', desc: 'Del que trae el panadero en la mañana', price: 15, heal: 15 },
-      { id: 'gaseosa', name: 'Gaseosa', desc: 'Bien fría', price: 15, heal: 10 },
+      { id: 'tinto', name: 'Tinto de la abuela', desc: 'Con panela, como siempre', price: 800, heal: 10 },
+      { id: 'pandequeso', name: 'Pan de queso', desc: 'Del que trae el panadero en la mañana', price: 2000, heal: 15 },
+      { id: 'gaseosa', name: 'Gaseosa', desc: 'Bien fría', price: 3000, heal: 10 },
     ],
   },
   // Más negocios de barrio con su posición en OpenStreetMap (solo el aviso).

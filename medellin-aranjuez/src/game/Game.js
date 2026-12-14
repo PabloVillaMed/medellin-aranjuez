@@ -72,6 +72,7 @@ import { autoQuality, defaultQuality, gpuClass, probeGpuName, qualityStepDown } 
 import { SAVE_KEY, aplicarRescate, escribirPartida, esDeVersionNueva, leerPartida, nuevaPartida, recuperarRescate, rescatePendiente } from './guardado.js';
 import { CHAPTERS } from './storyLines.js';
 import { assistStep, pickAssistTarget } from '../sim/aimAssist.js';
+import { MONEDA, PLATA_DESCUBRIR, PRECIO_BOTIQUIN, PRECIO_CHALECO, PRECIO_HOSPITAL, PRECIO_TALLER, pesos, plataGuardada } from '../sim/economia.js';
 import pkg from '../../package.json';
 
 // Tomas del menú principal (relativas al punto de interés, en metros; y sobre el suelo).
@@ -648,7 +649,7 @@ export class Game {
     this.robos.reset();
     if (save) {
       this.storyDir.restore(save.story);
-      p.money = save.money ?? 500;
+      p.money = plataGuardada(save); // (las partidas viejas se pasan a pesos: sim/economia.js)
       p.health = save.health ?? 100;
       p.armor = save.armor ?? 0;
       if (save.inventory) p.inventory = Inventory.deserialize(save.inventory);
@@ -691,6 +692,7 @@ export class Game {
     const data = {
       partida: this.partida ?? (this.partida = nuevaPartida()),
       money: p.money,
+      moneda: MONEDA,
       health: p.health,
       armor: p.armor,
       inventory: p.inventory.serialize(),
@@ -1637,7 +1639,7 @@ export class Game {
   respawn() {
     const p = this.player;
     const h = this.city.hospital;
-    const fee = Math.min(p.money, Math.max(100, Math.round(p.money * 0.1)));
+    const fee = Math.min(p.money, Math.max(20000, Math.round((p.money * 0.1) / 1000) * 1000));
     p.money -= fee;
     p.state = createPlayerState(h.x, h.z, groundHeight, Math.PI);
     p.health = 100;
@@ -1650,7 +1652,7 @@ export class Game {
     this.camRig.first = true;
     this.world.populate(h.x, h.z);
     this.hud.hideBig();
-    this.hud.toast(`Cuenta del hospital: -$${fee.toLocaleString('es-CO')}`, 4);
+    this.hud.toast(`Cuenta del hospital: -${pesos(fee)}`, 4);
     this.save();
   }
 
@@ -1758,7 +1760,7 @@ export class Game {
       if (d < 28 && !this.discovered.has(poi.id)) {
         this.discovered.add(poi.id);
         this.hud.poi(poi);
-        this.addMoney(100);
+        this.addMoney(PLATA_DESCUBRIR);
         this.hud.toast(`Lugar descubierto (${this.discovered.size}/${this.city.pois.length})`);
       }
       if (d < (poi.radius ?? 3.5) + (p.inVehicle ? 3 : 0)) near = poi;
@@ -1791,9 +1793,9 @@ export class Game {
     if (poi.type === 'ropa') return `Presiona <kbd>E</kbd> para ver la ropa de <b>${poi.name}</b>.`;
     if (poi.type === 'food') return `Presiona <kbd>E</kbd> para pedir en <b>${poi.name}</b>${m && !this.missions.completed.has(m.id) ? ' (tienen un encargo para vos)' : ''}.`;
     if (poi.type === 'service' && poi.menu?.length) return `Presiona <kbd>E</kbd> para ver los planes de <b>${poi.name}</b>.`;
-    if (poi.id === 'hospital') return 'Presiona <kbd>E</kbd> para curarte ($200).';
-    if (poi.id === 'taller') return this.player.inVehicle ? 'Presiona <kbd>E</kbd> para reparar el vehículo ($300).' : m ? `Presiona <kbd>E</kbd> para iniciar: <b>${m.title}</b> ($${m.reward}).` : null;
-    if (m) return `Presiona <kbd>E</kbd> para iniciar la misión: <b>${m.title}</b> (recompensa $${m.reward.toLocaleString('es-CO')}).`;
+    if (poi.id === 'hospital') return `Presiona <kbd>E</kbd> para curarte (${pesos(PRECIO_HOSPITAL)}).`;
+    if (poi.id === 'taller') return this.player.inVehicle ? `Presiona <kbd>E</kbd> para reparar el vehículo (${pesos(PRECIO_TALLER)}).` : m ? `Presiona <kbd>E</kbd> para iniciar: <b>${m.title}</b> (${pesos(m.reward)}).` : null;
+    if (m) return `Presiona <kbd>E</kbd> para iniciar la misión: <b>${m.title}</b> (recompensa ${pesos(m.reward)}).`;
     return null;
   }
 
@@ -1804,17 +1806,17 @@ export class Game {
     if (poi.id === 'armeria' || poi.type === 'food' || poi.type === 'ropa' || (poi.type === 'service' && poi.menu?.length)) return this.openShop(poi);
     if (poi.id === 'hospital') {
       if (p.health >= 100) return this.hud.toast('Estás sano, parce.');
-      if (p.money < 200) return this.hud.toast('No te alcanza la plata.');
-      this.addMoney(-200);
+      if (p.money < PRECIO_HOSPITAL) return this.hud.toast('No te alcanza la plata.');
+      this.addMoney(-PRECIO_HOSPITAL);
       p.health = 100;
       this.audio.ui('ok');
       return this.hud.toast('Curado: salud al 100 %');
     }
     if (poi.id === 'taller' && p.inVehicle) {
       const v = p.vehicle;
-      if (p.money < 300) return this.hud.toast('No te alcanza la plata.');
+      if (p.money < PRECIO_TALLER) return this.hud.toast('No te alcanza la plata.');
       if (v.state.health >= v.state.spec.health) return this.hud.toast('El vehículo está perfecto.');
-      this.addMoney(-300);
+      this.addMoney(-PRECIO_TALLER);
       v.state.health = v.state.spec.health;
       v.burnTimer = -1;
       this.audio.ui('ok');
@@ -2064,7 +2066,7 @@ export class Game {
       // (`cosa`: lo de las cacharrerías y papelerías, que no se come: sim/interiors.js MENUS_COMERCIO.)
       const items = poi.menu.map((f) => (f.cosa ? { kind: 'cosa', id: f.id, name: f.name, icon: 'mission', price: f.price, desc: f.desc } : { kind: 'food', id: f.id, name: f.name, icon: 'food', price: f.price, heal: f.heal, desc: `${f.desc} · +${f.heal} de salud` }));
       const m = this.missions.available(poi.id);
-      if (m && !this.missions.completed.has(m.id)) items.push({ kind: 'mission', id: m.id, name: `Encargo: ${m.title}`, icon: 'mission', price: 0, desc: `Recompensa $${m.reward.toLocaleString('es-CO')}`, label: 'Aceptar' });
+      if (m && !this.missions.completed.has(m.id)) items.push({ kind: 'mission', id: m.id, name: `Encargo: ${m.title}`, icon: 'mission', price: 0, desc: `Recompensa ${pesos(m.reward)}`, label: 'Aceptar' });
       return items;
     }
     const inv = this.player.inventory;
@@ -2074,8 +2076,8 @@ export class Game {
       if (!inv.has(w.id)) items.push({ kind: 'weapon', id: w.id, name: w.name, icon: w.id, price: w.price, desc: w.kind === 'gun' ? `Daño ${w.damage}${w.pellets > 1 ? `×${w.pellets}` : ''} · Cargador ${w.mag} · ${w.auto ? 'Automática' : 'Semiautomática'}` : `Cuerpo a cuerpo · Daño ${w.damage}` });
       else if (w.kind === 'gun') items.push({ kind: 'ammo', id: w.id, name: `Munición: ${w.name}`, icon: 'ammo', price: w.ammoPrice, desc: `+${w.mag * 2} balas (tienes ${inv.owned.get(w.id).reserve}/${w.maxReserve})` });
     }
-    items.push({ kind: 'armor', id: 'armor', name: 'Chaleco antibalas', icon: 'armor', price: 400, desc: 'Absorbe 2/3 del daño recibido' });
-    items.push({ kind: 'health', id: 'health', name: 'Botiquín', icon: 'health', price: 150, desc: 'Salud al 100 %' });
+    items.push({ kind: 'armor', id: 'armor', name: 'Chaleco antibalas', icon: 'armor', price: PRECIO_CHALECO, desc: 'Absorbe 2/3 del daño recibido' });
+    items.push({ kind: 'health', id: 'health', name: 'Botiquín', icon: 'health', price: PRECIO_BOTIQUIN, desc: 'Salud al 100 %' });
     return items;
   }
 

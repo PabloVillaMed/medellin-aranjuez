@@ -615,7 +615,7 @@ const KIND_PAINT = {
     if (!side) {
       P.fill('#2d2d2d', 60, 14, 220, 96);
       P.fill('#6b4226', 56, 10, 228, 4);
-      ['TINTO ........ $1.500', 'EMPANADA ..... $2.000', 'AREPA C/ QUESO $3.500', 'JUGO NATURAL . $4.000', 'CALDO ........ $6.000'].forEach((t, k) => P.text(t, 72, 28 + k * 18, 12, '#f5f5f5', 'left', 'bold'));
+      ['TINTO ........ $1.000', 'EMPANADA ..... $2.500', 'AREPA C/ QUESO $5.000', 'JUGO NATURAL . $4.000', 'CALDO ........ $6.000'].forEach((t, k) => P.text(t, 72, 28 + k * 18, 12, '#f5f5f5', 'left', 'bold'));
       // Greca / cafetera sobre el mesón de atrás.
       P.fill('#b7b7b7', w - 150, h - 1.45 * M, 46, 50);
       P.fill('#888', w - 146, h - 1.45 * M + 8, 38, 8);

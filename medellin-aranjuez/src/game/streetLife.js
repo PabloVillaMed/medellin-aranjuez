@@ -9,12 +9,13 @@
 // de sim/streetLife.js (puro y probado); aquí solo la escena.
 
 import { BAND_BY_ID, buildDealers, buildStreetLife, nextWarDelay, pickWar } from '../sim/streetLife.js';
+import { pesos } from '../sim/economia.js';
 import { groundHeight } from '../sim/terrain.js';
 import { applyOutfit } from '../render/outfit.js';
 
 const TICK = 0.25; // s entre revisiones (aparecer, hablar, alertas)
 const BEG_RANGE = 3.4; // m: a esta distancia el habitante de calle le pide al jugador
-export const GIVE = 100; // los cien pesitos
+export const GIVE = 2000; // las dos lucas
 const HARAPOS = ['harapo', 'harapo-gris'];
 /** Jíbaros: a esta distancia le ofrecen; si se queda más de JIBARO_ESPERA s, lo echan. */
 const JIBARO_RANGE = 4;
@@ -302,7 +303,7 @@ export class StreetLife {
           q.sim.timer = 6;
         }
         this.beggar = { spot: h, ped: q, until: this.t + 6 };
-        if (p.money >= GIVE) g.hud.help(`Presiona <kbd>E</kbd> para darle <b>$${GIVE}</b>.`, 5);
+        if (p.money >= GIVE) g.hud.help(`Presiona <kbd>E</kbd> para darle <b>${pesos(GIVE)}</b>.`, 5);
         break;
       }
     }
@@ -359,7 +360,7 @@ export class StreetLife {
     }
   }
 
-  /** E cerca de un habitante de calle que acaba de pedir: le da los cien pesitos. Devuelve si lo atendió. */
+  /** E cerca de un habitante de calle que acaba de pedir: le da las dos lucas. Devuelve si lo atendió. */
   give() {
     const g = this.game;
     const b = this.beggar;
@@ -370,7 +371,7 @@ export class StreetLife {
       return true;
     }
     g.addMoney(-GIVE);
-    g.hud.toast(`<span style="color:#e8b64c">-$${GIVE}</span> · Le diste cien pesitos`, 2.5);
+    g.hud.toast(`<span style="color:#e8b64c">-${pesos(GIVE)}</span> · Le diste dos lucas`, 2.5);
     b.spot.gaveAt = this.t;
     this.beggar = null;
     g.dialogue?.interrupt(b.ped);

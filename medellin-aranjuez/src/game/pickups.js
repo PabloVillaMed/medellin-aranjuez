@@ -1,6 +1,7 @@
 // Objetos recogibles: plata, munición, botiquín y chaleco.
 
 import * as THREE from 'three';
+import { PLATA_PEATON, redondearPesos } from '../sim/economia.js';
 import { groundHeight } from '../sim/terrain.js';
 import { WEAPONS } from '../sim/weapons.js';
 import { weaponModel } from '../render/weaponModels.js';
@@ -220,7 +221,8 @@ export class Pickups {
 
   drop(x, z, faction) {
     const r = Math.random();
-    this.add('cash', x + 0.4, z, faction === 'civil' ? 20 + Math.floor(r * 80) : 60 + Math.floor(r * 140));
+    const [lo, hi] = PLATA_PEATON[faction === 'civil' ? 'civil' : 'otro'];
+    this.add('cash', x + 0.4, z, redondearPesos(lo + r * (hi - lo), 500));
     if (faction !== 'civil') {
       const guns = WEAPONS.filter((w) => w.kind === 'gun');
       const w = faction === 'police' ? 'pistol' : guns[Math.floor(Math.random() * 2)].id;

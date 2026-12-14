@@ -46,15 +46,15 @@ export const RITMO = {
 /** La plata del minijuego: pequeña y con tope, para que no sea una mina. */
 export const PROPINA = {
   /** $ por cada tantos puntos de la tanda. */
-  PUNTOS_POR_PESO: 45,
+  PUNTOS_POR_PESO: 0.225,
   /** Fracción mínima de notas acertadas para que alguien le dé propina. */
   MIN_ACIERTO: 0.45,
   /** Notas juzgadas mínimas (salir de una no da plata). */
   MIN_NOTAS: 12,
   /** Tope por tanda y por noche de juego (todas las discotecas juntas), y redondeo ($). */
-  MAX_TANDA: 60,
-  TOPE_NOCHE: 180,
-  REDONDEO: 5,
+  MAX_TANDA: 12000,
+  TOPE_NOCHE: 36000,
+  REDONDEO: 1000,
 };
 
 /** Los carriles, en el orden de la pista: teclas A/←, S/↓, W/↑, D/→; en el mando X, A, Y, B. */

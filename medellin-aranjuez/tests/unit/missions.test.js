@@ -27,7 +27,7 @@ describe('misiones', () => {
     expect(types(ms.update(1, { x: museo.x, z: museo.z }))).toEqual(['stageComplete', 'objective']);
     const done = ms.update(1, { x: metro.x, z: metro.z });
     expect(types(done)).toContain('complete');
-    expect(done.find((e) => e.type === 'complete').reward).toBe(900);
+    expect(done.find((e) => e.type === 'complete').reward).toBe(225000);
     expect(ms.completed.has('domicilio')).toBe(true);
     expect(ms.active).toBeNull();
   });
@@ -131,7 +131,7 @@ describe('locales típicos y sus encargos', () => {
       const r = ms.update(1, { x: st.target.x, z: st.target.z });
       paid += r.find((e) => e.type === 'complete')?.reward ?? 0;
     }
-    expect(paid).toBe(1400);
+    expect(paid).toBe(350000);
   });
 
   it('el granizado se derrite si uno se demora', () => {
