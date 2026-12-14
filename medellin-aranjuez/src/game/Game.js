@@ -208,6 +208,8 @@ export class Game {
     this.discovered = new Set();
     this.waypoint = null;
     this.target = null;
+    // Siguiente paso de la historia: marcado en verde, sin ruta (es opcional).
+    this.storyHint = null;
     this.gang = [];
     this.godMode = false;
     this.timers = { save: 0, street: 0, gps: 0 };
@@ -682,7 +684,7 @@ export class Game {
     else this._startIntro();
     setTimeout(() => {
       if (this.state === 'playing' && !this.storyDir.cinematic) {
-        this.hud.help('Explora el barrio: los <b class="hl">puntos dorados</b> del minimapa son lugares por descubrir y las misiones <b class="hl">!</b> dan plata. <kbd>F</kbd> para subirte a un carro o moto, <kbd>M</kbd> mapa, <kbd>F1</kbd> controles.', 9);
+        this.hud.help('Explora el barrio: los <b class="hl">puntos dorados</b> del minimapa son lugares por descubrir y las misiones <b class="hl">!</b> verdes dan plata (márcalas en el mapa para ver la ruta). <kbd>F</kbd> para subirte a un carro o moto, <kbd>M</kbd> mapa, <kbd>F1</kbd> controles.', 9);
       }
     }, 3200);
   }
@@ -1686,7 +1688,7 @@ export class Game {
       // Solo los cercanos: cada marcador son tres mallas más por cuadro.
       const near = Math.abs(poi.x - p.x) < 260 && Math.abs(poi.z - p.z) < 260;
       if ((giver || shop) && near) {
-        const color = giver ? 0xffd200 : poi.id === 'armeria' ? 0xe63946 : poi.type === 'food' ? 0xf4a261 : poi.type === 'ropa' ? 0xc2185b : 0x3a86ff;
+        const color = giver ? 0x5fd068 : poi.shop === 'armeria' ? 0xe63946 : poi.type === 'food' ? 0xf4a261 : poi.type === 'ropa' ? 0xc2185b : 0x3a86ff;
         this.effects.setMarker(`poi-${poi.id}`, new THREE.Vector3(poi.x, groundHeight(poi.x, poi.z), poi.z), color);
       } else {
         this.effects.removeMarker(`poi-${poi.id}`);
@@ -1699,6 +1701,7 @@ export class Game {
     for (const e of events) {
       switch (e.type) {
         case 'start':
+          this.storyHint = null; // la misión aceptada trae su propia ruta
           this.hud.big(e.mission.title.toUpperCase(), 'Misión', 'gold', 2.5);
           this.storyDir.onMissionStart(e.mission.id);
           this.audio.ui('ok');
@@ -1804,7 +1807,7 @@ export class Game {
     const sp = this.storyDir.prompt(poi);
     if (sp) return sp;
     const m = this.missions.available(poi.id);
-    if (poi.id === 'armeria') return 'Presiona <kbd>E</kbd> para comprar armas, munición y chaleco.';
+    if (poi.shop === 'armeria') return 'Presiona <kbd>E</kbd> para comprar armas, munición y chaleco.';
     if (poi.type === 'ropa') return `Presiona <kbd>E</kbd> para ver la ropa de <b>${poi.name}</b>.`;
     if (poi.type === 'food') return `Presiona <kbd>E</kbd> para pedir en <b>${poi.name}</b>${m && !this.missions.completed.has(m.id) ? ' (tienen un encargo para vos)' : ''}.`;
     if (poi.type === 'service' && poi.menu?.length) return `Presiona <kbd>E</kbd> para ver los planes de <b>${poi.name}</b>.`;
@@ -1818,7 +1821,7 @@ export class Game {
     const p = this.player;
     if (this.storyDir.onInteract(poi)) return;
     // (Un servicio con menú, como el gimnasio, también vende: shopItems arma su lista.)
-    if (poi.id === 'armeria' || poi.type === 'food' || poi.type === 'ropa' || (poi.type === 'service' && poi.menu?.length)) return this.openShop(poi);
+    if (poi.shop === 'armeria' || poi.type === 'food' || poi.type === 'ropa' || (poi.type === 'service' && poi.menu?.length)) return this.openShop(poi);
     if (poi.id === 'hospital') {
       if (p.health >= 100) return this.hud.toast('Estás sano, parce.');
       if (p.money < PRECIO_HOSPITAL) return this.hud.toast('No te alcanza la plata.');
@@ -1940,6 +1943,11 @@ export class Game {
       policeCars,
       target: this.target,
       waypoint: this.waypoint,
+      storyHint: this.target ? null : this.storyHint,
+      missionGivers: this.missions.active ? [] : this.city.pois.filter((q) => {
+        const m = this.missions.available(q.id);
+        return m && !this.missions.completed.has(m.id);
+      }),
     };
   }
 
@@ -1980,7 +1988,7 @@ export class Game {
     this.hud.drawFullMap(this._hudState());
   }
 
-  openShop(poi = this.city.pois.find((q) => q.id === 'armeria')) {
+  openShop(poi = this.city.pois.find((q) => q.shop === 'armeria')) {
     this.shopPoi = poi;
     this.setState('shop');
     this.input.exitLock();

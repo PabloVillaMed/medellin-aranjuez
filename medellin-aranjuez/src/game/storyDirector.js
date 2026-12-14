@@ -245,11 +245,17 @@ export class StoryDirector {
         g.hud.objective(`<span class="story-tag">Historia</span> ${e.text}`);
         const p = e.poi ? g.city.pois.find((q) => q.id === e.poi) : null;
         if (p) {
-          g.target = { x: p.x, z: p.z };
-          g.effects.setMarker('mission', new THREE.Vector3(p.x, groundHeight(p.x, p.z), p.z), 0xffd200, 6);
-          g.timers.gps = 99;
+          // Opcional: queda marcado en verde (mapa y calle), sin ruta amarilla.
+          // La ruta sale si aceptas la misión o si marcas el punto en el mapa.
+          g.storyHint = { x: p.x, z: p.z, name: p.name };
+          g.effects.setMarker('mission', new THREE.Vector3(p.x, groundHeight(p.x, p.z), p.z), 0x5fd068, 6);
+          const key = `${this.story.ch}:${this.story.step}:marca`;
+          if (this._hinted !== key && !this.offer) {
+            this._hinted = key;
+            g.hud.help(`${p.name} está marcada en verde en el mapa. Si quieres ir, márcala en el mapa (<kbd>M</kbd>) para ver la ruta.`, 6);
+          }
         } else {
-          g.target = null;
+          g.storyHint = null;
           g.effects.removeMarker('mission');
           // La pista se muestra una vez por paso (el texto cambia con cada peso),
           // y no encima del aviso del raponazo mientras se ofrece.
@@ -275,7 +281,7 @@ export class StoryDirector {
         break;
       case 'chapterEnd':
         g.hud.objective('');
-        g.target = null;
+        g.storyHint = null;
         g.effects.removeMarker('mission');
         this.playFinale(e.chapter);
         break;
