@@ -551,6 +551,12 @@ export class CameraRig {
     const rollT = ctx.inVehicle && ctx.moto && !B && !ctx.lookBehind ? (ctx.vehicleLean ?? 0) * CAM_MOTO_ROLL : 0;
     this.roll = damp(this.roll ?? 0, rollT, CAM_ROLL_RATE, dt);
     if (Math.abs(this.roll) > 1e-4) this.camera.rotateZ(this.roll);
+    // Con tragos encima: la cámara se mece (game/embriaguez.js).
+    const M = ctx.mareo;
+    if (M) {
+      this.camera.rotateZ(M.roll);
+      this.camera.rotateY(M.yaw);
+    }
     // Primera persona: plano cercano más corto (las manos y el arma van muy cerca).
     const near = eyes || (E && E.fpW < 0.5) ? FP_NEAR : this.baseNear;
     if (Math.abs(this.camera.fov - this.fov) > 0.01 || this.camera.near !== near) {

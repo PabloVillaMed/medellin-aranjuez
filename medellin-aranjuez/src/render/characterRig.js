@@ -694,6 +694,37 @@ function suelaDe(model, lados) {
 
 export const EMPUJON = { dur: 0.95, inclina: 0.26, sube: 0.09, frec: 10, amort: 4.2, brazos: 0.85, cabeza: 0.25 };
 
+/**
+ * Cómo se tambalea con este empujón (v3.22.0): no todos iguales. `adelante`
+ * y `derecha` (−1..1, marco del personaje), `fuerza` 0..1 y `azar` 0..1.
+ * Suave: un vaivén corto y los brazos apenas. Fuerte: más largo, más
+ * inclinado, el vaivén más lento y ancho y se le doblan las rodillas. Por
+ * detrás se va de bruces; de frente se resiste (menos inclinación) y manotea;
+ * de lado sube el brazo del contrapeso.
+ */
+export function tambaleoDe(adelante, derecha, fuerza = 1, azar = 0.5) {
+  const l = Math.hypot(adelante, derecha) || 1;
+  const a = adelante / l;
+  const r = derecha / l;
+  const k = clamp(fuerza, 0, 1);
+  const atras = Math.max(0, -a);
+  const lado = Math.abs(r);
+  const E = EMPUJON;
+  return {
+    t: 0,
+    a,
+    r,
+    k,
+    dur: E.dur * (0.7 + 0.75 * k) * (0.9 + 0.2 * azar),
+    inc: E.inclina * k * (0.8 + 0.7 * k) * (1 - 0.3 * atras) * (1 + 0.15 * lado),
+    frec: E.frec * (0.85 + 0.3 * azar) * (1 - 0.25 * k),
+    amort: E.amort * (1.25 - 0.55 * k),
+    brazos: E.brazos * (0.45 + 0.7 * k) * (1 + 0.5 * atras),
+    agacha: k > 0.6 ? (k - 0.6) * 0.3 : 0,
+    aleteo: atras * k,
+  };
+}
+
 // Nodos de la mezcla de locomoción: [ranura, velocidad en el juego (m/s)].
 const LOCO = [
   ['walk', 1.35],
@@ -1364,9 +1395,8 @@ export class SkinnedRig {
    * Empujón: `adelante` y `derecha` (de −1 a 1) dicen hacia dónde lo empujan,
    * en el marco del personaje; `fuerza` de 0 a 1 (EMPUJON).
    */
-  empujon(adelante, derecha, fuerza = 1) {
-    const l = Math.hypot(adelante, derecha) || 1;
-    this.tamb = { t: 0, a: adelante / l, r: derecha / l, k: clamp(fuerza, 0, 1) };
+  empujon(adelante, derecha, fuerza = 1, azar = Math.random()) {
+    this.tamb = tambaleoDe(adelante, derecha, fuerza, azar);
   }
 
   /** ¿Se está tambaleando por un empujón? */
@@ -1377,15 +1407,17 @@ export class SkinnedRig {
   _tambaleo(step, muerto) {
     const T = this.tamb;
     T.t += step;
-    if (T.t >= EMPUJON.dur || muerto > 0.01) {
+    if (T.t >= T.dur || muerto > 0.01) {
       this.tamb = null;
       return;
     }
     const E = EMPUJON;
     const t = T.t;
-    // Ida rápida y vuelta con un rebote que se apaga.
-    const s = t < E.sube ? Math.sin((t / E.sube) * (Math.PI / 2)) : Math.exp(-(t - E.sube) * E.amort) * Math.cos((t - E.sube) * E.frec);
-    const ang = E.inclina * T.k * s;
+    // Ida rápida y vuelta con un rebote que se apaga (cada empujón con su ritmo: tambaleoDe).
+    const s = t < E.sube ? Math.sin((t / E.sube) * (Math.PI / 2)) : Math.exp(-(t - E.sube) * T.amort) * Math.cos((t - E.sube) * T.frec);
+    const ang = T.inc * s;
+    // Fuerte: se le doblan las rodillas un momento.
+    if (T.agacha > 0) this.body.position.y -= T.agacha * Math.sin(Math.PI * Math.min(1, t / (T.dur * 0.7)));
     // Empujado por detrás (a > 0): se va adelante (x negativo); hacia su derecha: z negativo.
     this.body.rotation.x -= T.a * ang;
     this.body.rotation.z -= T.r * ang;
@@ -1399,7 +1431,9 @@ export class SkinnedRig {
       const inv = _qb.copy(qp).invert();
       // En el modelo la izquierda es +X: girando sobre +Z la mano izquierda sube hacia +X.
       const lado = side === 'L' ? 1 : -1;
-      b.quaternion.premultiply(_qc.setFromAxisAngle(_va.set(0, 0, 1).applyQuaternion(inv), E.brazos * env * lado));
+      // De lado sube más el brazo del contrapeso; empujado de frente, manotea.
+      const cuanto = T.brazos * env * Math.max(0.2, 1 + 0.6 * T.r * lado) + T.aleteo * 0.55 * env * Math.sin(t * 15 + lado * 1.3);
+      b.quaternion.premultiply(_qc.setFromAxisAngle(_va.set(0, 0, 1).applyQuaternion(inv), cuanto * lado));
     }
     // La cabeza, al revés del cuerpo (latigazo).
     const h = this.bones.Bip01_Head;
@@ -1408,6 +1442,7 @@ export class SkinnedRig {
       for (let o = h.parent; o && o !== this.model; o = o.parent) qp.premultiply(o.quaternion);
       const inv = _qb.copy(qp).invert();
       h.quaternion.premultiply(_qc.setFromAxisAngle(_va.set(1, 0, 0).applyQuaternion(inv), -T.a * E.cabeza * T.k * s));
+      if (T.r) h.quaternion.premultiply(_qc.setFromAxisAngle(_va.set(0, 0, 1).applyQuaternion(inv), T.r * E.cabeza * 0.6 * T.k * s));
     }
     this._poseDirty = true;
   }
