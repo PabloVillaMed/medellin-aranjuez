@@ -23,6 +23,7 @@ import { skipWhenHidden } from '../render/staticScene.js';
 import { walkStyle, walkSpeedScale, standingActivity, walkingActivity, speechGesture, idleVariant } from '../sim/animSelect.js';
 import { Activities } from './activities.js';
 import { Riders } from './riders.js';
+import { Bicis } from './bicis.js';
 import { Occupants } from './occupants.js';
 import { looseInput } from '../sim/carOccupants.js';
 
@@ -259,6 +260,8 @@ export class World {
     this.activities = new Activities(this);
     // Los que van en moto se pueden herir y tumbar (game/riders.js).
     this.riders = new Riders(this);
+    // Niños en bicicleta (game/bicis.js).
+    this.bicis = new Bicis(this);
     // Y los que van adentro de los carros (game/occupants.js).
     this.occupants = new Occupants(this);
   }
@@ -526,6 +529,7 @@ export class World {
     this.activities.update(dt, player);
     this._updateVehicles(dt, player);
     this.riders.update(dt);
+    this.bicis.update(dt, player);
     this.occupants.update(dt);
     this._updatePeds(dt, player);
   }
