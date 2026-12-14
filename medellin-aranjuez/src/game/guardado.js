@@ -229,6 +229,19 @@ export function recuperarRescate(storage, chapters) {
   return out;
 }
 
+/**
+ * Recupera el avance y lo guarda en el mismo paso, leyendo lo guardado justo
+ * antes de escribir: lo que otra pestaña guardó hasta ese momento entra en la
+ * partida recuperada (plata, inventario, posición), en vez de quedar pisado
+ * por una lectura vieja. Devuelve { save, ok } (ok false: una versión más
+ * nueva ya guardó y no se escribió), o null si no hay nada que recuperar.
+ */
+export function aplicarRescate(storage, build, chapters) {
+  const save = recuperarRescate(storage, chapters);
+  if (!save) return null;
+  return { save, ok: escribirPartida(storage, save, build, chapters) };
+}
+
 /** Marca nueva para una partida. */
 export function nuevaPartida() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

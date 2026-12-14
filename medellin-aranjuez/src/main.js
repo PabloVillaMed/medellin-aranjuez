@@ -119,6 +119,8 @@ $('menu-version').textContent = `Versión ${pkg.version} · Datos © OpenStreetM
 
 /** Del menú a la partida: el panel se va, fundido a negro y entrada de cine. */
 function enterGame(save) {
+  // Un segundo botón durante el fundido no arranca otra partida encima.
+  if ($('menu').classList.contains('leaving')) return false;
   $('menu').classList.add('leaving');
   game.setFade(1);
   setTimeout(() => {
@@ -186,11 +188,15 @@ document.body.addEventListener('click', (e) => {
       enterGame(loadSave());
       break;
     case 'recover': {
-      const save = recoverSave();
-      if (!save) break;
-      enterGame(save);
-      // Se guarda de una vez para que el avance recuperado quede en la partida.
-      setTimeout(() => game.save(), 700);
+      // Ya en camino a otra partida: no se toca lo guardado.
+      if ($('menu').classList.contains('leaving')) break;
+      // Se recupera y se guarda en el mismo paso (sin esperar al fundido), así
+      // ni otra partida escogida en el fundido ni otra pestaña quedan en medio.
+      const rec = recoverSave(game.savesBlocked);
+      if (!rec) break;
+      // (Una versión más nueva ya guardó en otra pestaña: esta deja de guardar.)
+      if (!rec.ok) game._blockSaves();
+      enterGame(rec.save);
       break;
     }
     case 'resume':
