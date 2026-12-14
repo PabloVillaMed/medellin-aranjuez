@@ -62,6 +62,7 @@ import { Tumbables } from './destructibles.js';
 import { Bolsas } from './bolsas.js';
 import { StoryDirector } from './storyDirector.js';
 import { Persecucion } from './persecucion.js';
+import { RobosCalle } from './robosCalle.js';
 import { Boarding, BOARD_SETTLE, BOARD_SETTLE_MAX } from './boarding.js';
 import { playerStyle, purchaseGestures, EMOTES, nextEmote } from '../sim/animSelect.js';
 import { Hud } from '../ui/hud.js';
@@ -375,6 +376,7 @@ export class Game {
     this._initAnimals();
     this.storyDir = new StoryDirector(this); // historia: cinemáticas, abuela y objetivos
     this.persecucion = new Persecucion(this); // persecuciones de las misiones (el raponazo, los papeles)
+    this.robos = new RobosCalle(this); // raponazos en la calle, de vez en cuando
     this.radio = new RadioSystem(this); // radio de los vehículos y parlantes de los locales
     this.wheel = new WeaponWheel(this);
     this.postfx = new PostFX(this.renderer, this.scene, this.camera, this.quality);
@@ -643,6 +645,7 @@ export class Game {
     this.storyDir.reset();
     this.missions.unlocked.clear();
     this.persecucion.end();
+    this.robos.reset();
     if (save) {
       this.storyDir.restore(save.story);
       p.money = save.money ?? 500;
@@ -1018,6 +1021,7 @@ export class Game {
     // Mundo vivo.
     this.world.update(dt, p);
     this.street.update(dt);
+    this.robos.update(dt);
     this.nightlife.update(dt);
     this.interiors.update(dt);
     this.comercios.update(dt);

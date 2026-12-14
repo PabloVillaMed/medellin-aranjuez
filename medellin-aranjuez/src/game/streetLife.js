@@ -2,10 +2,13 @@
 // su banda) y los habitantes de calle aparecen solo cerca del jugador; los
 // habitantes de calle piden plata al que pasa caminando (E: darle $100), el
 // campanero avisa cuando llega la policía y, muy de vez en cuando, otra banda
-// se mete a una plaza y se arma una balacera. Dónde, quiénes y cuándo salen
+// se mete a una plaza y se arma una balacera. En los callejones y pasajes
+// están los jíbaros (con un campanero en la boca del callejón): le ofrecen al
+// que pasa, lo echan si se queda mirando, se abren si llega la policía o
+// suenan tiros cerca y, si los atacan, sacan el fierro. Dónde, quiénes y cuándo salen
 // de sim/streetLife.js (puro y probado); aquí solo la escena.
 
-import { BAND_BY_ID, buildStreetLife, nextWarDelay, pickWar } from '../sim/streetLife.js';
+import { BAND_BY_ID, buildDealers, buildStreetLife, nextWarDelay, pickWar } from '../sim/streetLife.js';
 import { groundHeight } from '../sim/terrain.js';
 import { applyOutfit } from '../render/outfit.js';
 
@@ -13,6 +16,19 @@ const TICK = 0.25; // s entre revisiones (aparecer, hablar, alertas)
 const BEG_RANGE = 3.4; // m: a esta distancia el habitante de calle le pide al jugador
 export const GIVE = 100; // los cien pesitos
 const HARAPOS = ['harapo', 'harapo-gris'];
+/** Jíbaros: a esta distancia le ofrecen; si se queda más de JIBARO_ESPERA s, lo echan. */
+const JIBARO_RANGE = 4;
+const JIBARO_ESPERA = 7;
+/** Se abren si hay policía a menos de estos m, y no vuelven en JIBARO_VUELVE s. */
+const JIBARO_TOMBA = 38;
+const JIBARO_VUELVE = 150;
+/** Pinta de los jíbaros (buso con gorra o capucha, sudadera y canguro). */
+const JIBARO_PINTAS = [
+  { torso: 'buso-negro', cabeza: 'gorra-curva-negra', piernas: 'sudadera-negra', pies: 'tenis-blancos', cintura: 'canguro-negro' },
+  { torso: 'buso-gris', cabeza: 'gorra-plana-negra', piernas: 'jean-negro', pies: 'tenis-negros', cintura: 'canguro-camuflado' },
+  { torso: 'buso-verde', cabeza: 'gorra-curva-beige', piernas: 'sudadera-gris', pies: 'tenis-blancos', cuello: 'cadena-plateada' },
+  { torso: 'buso-rojo', cabeza: 'gorra-curva-azul', piernas: 'jean-azul', pies: 'tenis-rojos', cintura: 'canguro-negro' },
+];
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class StreetLife {
@@ -21,6 +37,7 @@ export class StreetLife {
     const { plazas, homeless } = buildStreetLife(game.city);
     this.plazas = plazas.map((p) => ({ ...p, members: [], talkAt: 0, warnAt: 0 }));
     this.homeless = homeless.map((h) => ({ ...h, ped: null, begAt: 0, gaveAt: -Infinity }));
+    this.dealers = buildDealers(game.city, { plazas, homeless }).map((d, i) => ({ ...d, ped: null, lookoutPed: null, offerAt: 0, nearT: 0, shooed: false, goneUntil: 0, pinta: JIBARO_PINTAS[i % JIBARO_PINTAS.length] }));
     this.t = 0;
     this.tick = 0;
     this.war = null;
@@ -76,7 +93,68 @@ export class StreetLife {
         h.ped = null;
       }
     }
+    for (const d of this.dealers) {
+      if (d.ped && !alive.has(d.ped)) d.ped = null;
+      if (d.lookoutPed && !alive.has(d.lookoutPed)) d.lookoutPed = null;
+      const dd = d2(d, p);
+      if (!d.ped && !d.lookoutPed && this.t > d.goneUntil && dd < near * 0.75 && dd > 12) this._fillDealer(d);
+      else if (dd > near * 1.15) {
+        for (const k of ['ped', 'lookoutPed']) {
+          if (d[k]) g.world.removePed(d[k]);
+          d[k] = null;
+        }
+      }
+    }
     this.leftovers = this.leftovers.filter((m) => alive.has(m));
+  }
+
+  /** De día, solo el jíbaro y a veces el campanero; de noche, siempre los dos. */
+  _fillDealer(d) {
+    const g = this.game;
+    const w = g.world;
+    const night = (g.env?.night ?? 0) > 0.5;
+    d.ped = this._spawnJibaro(d, d, false);
+    if (night || w.rng.next() < 0.5) d.lookoutPed = this._spawnJibaro(d, d.lookout, true);
+    d.nearT = 0;
+    d.shooed = false;
+  }
+
+  _spawnJibaro(d, spot, lookout) {
+    const w = this.game.world;
+    const m = w.spawnPedAt(spot.x, spot.z, { outfit: 'gang', faction: 'banda', health: 100 });
+    m.jibaro = d;
+    const s = m.sim;
+    s.fixed = true;
+    s.mode = 'idle';
+    s.speed = 0;
+    s.yaw = spot.yaw + (w.rng.next() - 0.5) * 0.5;
+    m.walkStyle = 'cool';
+    // El campanero mira para todos lados; el jíbaro fuma o mira el celular.
+    m.idleClip = lookout ? 'idle_look' : 'idle_wait';
+    m.fixedActivity = lookout ? null : w.rng.next() < 0.5 ? 'phone' : null;
+    if (!lookout && !m.fixedActivity) m.rig.forceProp = 'cig';
+    applyOutfit(m.rig, d.pinta);
+    return m;
+  }
+
+  /** Los jíbaros de `d` se abren del callejón (policía o tiros) y no vuelven en un rato. */
+  _dealerFlee(d, from, talk = true) {
+    const g = this.game;
+    d.goneUntil = this.t + JIBARO_VUELVE;
+    let said = !talk;
+    for (const k of ['lookoutPed', 'ped']) {
+      const m = d[k];
+      if (!m?.alive || m.alerted) continue;
+      if (!said) said = !!g.dialogue?.speak(m, 'jibaro_vuela');
+      m.sim.fixed = false;
+      m.fixedActivity = null;
+      m.rig.forceProp = null;
+      m.sim.mode = 'flee';
+      m.sim.fleeFrom = { x: from.x, z: from.z };
+      m.sim.timer = 14;
+      this.leftovers.push(m);
+      d[k] = null;
+    }
   }
 
   _fillPlaza(q) {
@@ -129,11 +207,44 @@ export class StreetLife {
   _onShot(e) {
     if (e.by !== 'player') return;
     for (const q of this.plazas) if (q.members.length && Math.hypot(q.x - e.x, q.z - e.z) < 22) for (const m of q.members) m.alerted = true;
+    // Los jíbaros no se meten en peleas ajenas: con tiros cerca, se abren.
+    for (const d of this.dealers) if ((d.ped || d.lookoutPed) && Math.hypot(d.x - e.x, d.z - e.z) < 28) this._dealerFlee(d, e);
   }
 
   _alerts() {
     const g = this.game;
     const p = g.player;
+    // Jíbaros: si a uno lo atacan, sacan el fierro los dos; si le apuntan, se abren.
+    for (const d of this.dealers) {
+      const crew = [d.ped, d.lookoutPed].filter((m) => m?.alive);
+      if (!crew.length) continue;
+      if (crew.some((m) => m.alerted)) {
+        for (const m of crew) {
+          m.alerted = true;
+          m.sim.fixed = false;
+          m.fixedActivity = null;
+          m.rig.forceProp = null;
+          if (!m.weapon) {
+            m.weapon = 'pistol';
+            m.rig.setWeapon('pistol');
+            m.fireCooldown = 0.5 + Math.random();
+          }
+        }
+        if (p.dead || d2(d, p) > 75) {
+          for (const m of crew) g.world.removePed(m);
+          d.ped = d.lookoutPed = null;
+          d.goneUntil = this.t + JIBARO_VUELVE;
+        }
+      } else if (p.aiming && !p.inVehicle && d2(d, p) < 12) this._dealerFlee(d, p);
+    }
+    // Uno que ya se iba y al que le dieron igual: se voltea armado.
+    for (const m of this.leftovers) {
+      if (m.jibaro && m.alerted && m.alive && !m.weapon) {
+        m.weapon = 'pistol';
+        m.rig.setWeapon('pistol');
+        m.fireCooldown = 0.6;
+      }
+    }
     for (const q of this.plazas) {
       if (!q.members.length) continue;
       // Si a uno lo atacan, salen todos.
@@ -209,15 +320,42 @@ export class StreetLife {
         break;
       }
     }
+    this._talkDealers(dlg, p, onFoot);
     // El campanero cuando ve a la policía.
     const cops = [...g.world.peds.filter((x) => x.faction === 'police' && x.alive), ...g.world.vehicles.filter((v) => v.kind === 'police').map((v) => v.state)];
     if (!cops.length) return;
+    // Los jíbaros se abren antes de que lleguen.
+    for (const d of this.dealers) {
+      if (!d.ped && !d.lookoutPed) continue;
+      const cop = cops.find((c) => Math.hypot(c.x - d.x, c.z - d.z) < JIBARO_TOMBA);
+      if (cop) this._dealerFlee(d, cop);
+    }
     for (const q of this.plazas) {
       const m = q.members[0];
       if (!m?.alive || m.alerted || m.war || this.t < q.warnAt) continue;
       if (!cops.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < 40)) continue;
       q.warnAt = this.t + 90;
       dlg.speak(m, 'campanero');
+    }
+  }
+
+  /** El jíbaro le ofrece al que pasa a pie; si se queda ahí parado, lo echa. */
+  _talkDealers(dlg, p, onFoot) {
+    for (const d of this.dealers) {
+      const m = d.ped;
+      if (!m?.alive || m.alerted || m.sim.mode === 'flee') continue;
+      const near = onFoot && !p.aiming && d2(m, p) < JIBARO_RANGE;
+      d.nearT = near ? d.nearT + TICK : 0;
+      if (!near) continue;
+      m.sim.yaw = Math.atan2(p.x - m.x, p.z - m.z);
+      if (this.t > d.offerAt) {
+        d.offerAt = this.t + 60;
+        d.shooed = false;
+        dlg.speak(m, 'jibaro');
+      } else if (!d.shooed && d.nearT > JIBARO_ESPERA) {
+        d.shooed = true;
+        dlg.speak(m, 'jibaro_fuera');
+      }
     }
   }
 
@@ -371,6 +509,8 @@ export class StreetLife {
       wars: this.wars,
       nextWarIn: Math.max(0, Math.round(this.nextWar - this.t)),
       beggar: this.beggar ? this.beggar.spot.id : null,
+      dealers: this.dealers.length,
+      dealersIn: this.dealers.filter((d) => d.ped || d.lookoutPed).length,
     };
   }
 }

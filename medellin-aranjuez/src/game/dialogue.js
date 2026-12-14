@@ -209,6 +209,10 @@ const CATS = {
   carnicero_gracias: { pri: 3, radius: 12, ref: 3, vol: 1 },
   frutero: { pri: 2, radius: 12, ref: 3, vol: 1 },
   frutero_gracias: { pri: 3, radius: 12, ref: 3, vol: 1 },
+  // Los jíbaros de los callejones y los robos en la calle (v3.17).
+  jibaro: { pri: 2, radius: 14, ref: 4, vol: 0.85 },
+  robo: { pri: 3, radius: 45, ref: 9, vol: 1 },
+  robo_gracias: { pri: 3, radius: 14, ref: 4, vol: 1 },
 };
 export const catInfo = (cat) => CATS[cat] ?? CATS[cat.split('_')[0]] ?? CATS.charla;
 

@@ -50,7 +50,7 @@ function catmull(p0, p1, p2, p3, t) {
  * La ruta de la moto (polilínea suave en coordenadas del mundo) y la
  * distancia a lo largo de ella del punto donde arrebata.
  * `seat`: la silla {x, z}; `F`: marco de la fachada {nx, nz, ux, uz};
- * `carrilN`: a cuántos m de la silla (en n) va el carril; `santi`: dónde está Santi {u, n}.
+ * `carrilN`: a cuántos m de la silla (en n) va el carril; `santi`: dónde está Santi {u, n} (o null: nadie que esquivar).
  */
 export function rutaRaponazo(seat, F, carrilN = 5, santi = { u: -2.2, n: 1.35 }, cfg = RAPONAZO) {
   const nL = clamp(carrilN, cfg.carrilMin, cfg.carrilMax);
@@ -65,9 +65,17 @@ export function rutaRaponazo(seat, F, carrilN = 5, santi = { u: -2.2, n: 1.35 },
     [0, cfg.pasaN],
     // (El arrebato se mide en el parrillero, que va detrás: la moto sigue pegada un poco más.)
     [-cfg.atras - 0.3, cfg.pasaN + 0.15],
-    [santi.u + 0.6, santi.n + 1.25],
-    [santi.u - 1.4, santi.n + 2.3],
-    [santi.u - 6, nL],
+    // Sin Santi (los raponazos de la calle, game/robosCalle.js) vuelve derecho al carril.
+    ...(santi
+      ? [
+          [santi.u + 0.6, santi.n + 1.25],
+          [santi.u - 1.4, santi.n + 2.3],
+          [santi.u - 6, nL],
+        ]
+      : [
+          [-3.5, cfg.pasaN + 1.1],
+          [-10, nL],
+        ]),
     [cfg.vaHasta * 0.4, nL],
     [cfg.vaHasta, nL],
   ].map(([u, n]) => W(u, n));
@@ -129,7 +137,7 @@ export function lentoRaponazo(s, sGrab, cfg = RAPONAZO) {
 }
 
 /** Un aspecto de pandillero hombre (las semillas son fijas: siempre los mismos dos). */
-function ladron(seed) {
+export function ladron(seed) {
   for (let k = 0; k < 40; k++) {
     const look = randomLook(makeRng(seed + k * 7919), 'gang');
     if (!look.female) return look;
@@ -138,7 +146,7 @@ function ladron(seed) {
 }
 
 /** El bolso de la plata del día (tela oscura con correa). */
-function bolsoMesh() {
+export function bolsoMesh() {
   const g = new THREE.Group();
   const tela = new THREE.MeshStandardMaterial({ color: 0x5a2f1c, roughness: 0.85 });
   const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.09), tela);
