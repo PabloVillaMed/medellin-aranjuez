@@ -53,6 +53,7 @@ import { Interiors } from './interiors.js';
 import { Comercios } from './comercios.js';
 import { MetroPasajeros } from './metroPasajeros.js';
 import { Transporte } from './transporte.js';
+import { CaidaJugador } from './caidaJugador.js';
 import { comercioWarmupSample } from '../render/localInteriors.js';
 import { interiorWarmupSample } from '../render/interiorBuilder.js';
 import { ClubLife } from './clubLife.js';
@@ -373,6 +374,7 @@ export class Game {
     this.nightlife = new Nightlife(this); // la rumba de la 92: porteros, filas, grupos, parejas y murmullo
     this.interiors = new Interiors(this); // las discotecas de la 92 por dentro (se arman solo cerca)
     this.comercios = new Comercios(this); // tiendas, panaderías, comidas y almacenes a los que se entra (de día)
+    this.caida = new CaidaJugador(this); // irse al piso rodando al caerse de la moto (v3.24.0)
     this.transporte = new Transporte(this); // pedir taxi y montar en bus (v3.23.0)
     this.metroPasajeros = new MetroPasajeros(this); // la gente que espera, se baja y se sube al Metroplús en la estación cercana
     this.clubLife = new ClubLife(this); // la gente de adentro: pista, barra, mesas, DJ, orquesta y meseros (solo en el local donde está el jugador)
@@ -981,12 +983,14 @@ export class Game {
     }
 
     // T: hacer la parada (pedir taxi o parar la ruta que venga; game/transporte.js).
-    if (a.phone && !p.dead && !p.inVehicle) this.transporte.pedir();
+    if (a.phone && !p.dead && !p.inVehicle && !this.caida.activa) this.transporte.pedir();
 
     if (p.dead) {
       p.rig.animate(dt, { dead: true, speed: 0, onGround: true });
       this.deathTimer -= realDt;
       if (this.deathTimer <= 0) this.respawn();
+    } else if (this.caida.activa) {
+      this.caida.update(dt);
     } else if (p.pasajeroDe) {
       this.transporte.updatePasajero(dt, a);
     } else if (p.inVehicle) {
@@ -1005,7 +1009,7 @@ export class Game {
     // Cámara (de pasajero, como al manejar).
     const v = p.vehicle ?? p.pasajeroDe;
     // Primera persona a pie: los ojos siguen al hueso de la cabeza ya animado (cameraRig.fpEye).
-    const fpHead = this.camRig.firstPerson && !p.dead && !v && !p.boarding && !this._aerial ? (p.rig.headWorld?.((this._fpHead ??= new THREE.Vector3())) ?? null) : null;
+    const fpHead = this.camRig.firstPerson && !p.dead && !v && !p.boarding && !this.caida.activa && !this._aerial ? (p.rig.headWorld?.((this._fpHead ??= new THREE.Vector3())) ?? null) : null;
     this.camRig.update(realDt, {
       x: p.x,
       y: p.y,
@@ -1483,6 +1487,8 @@ export class Game {
     const input = { throttle: a.throttle, brake: a.brake, steer: a.steer, handbrake: a.handbrake, wheelie: !!a.wheelie && !!s.spec.twoWheels };
     const obstacles = this.world.obstaclesNear(s.x, s.z, 14, v);
     const prevSpeed = Math.hypot(s.vx, s.vz);
+    const prevVx = s.vx;
+    const prevVz = s.vz;
     const env = (this._envManejo ??= { groundHeight, collision: this.city.collision, obstacles: null, breakables: null, isPlayer: true });
     env.obstacles = obstacles;
     env.breakables = this.breakables;
@@ -1515,6 +1521,9 @@ export class Game {
       this.exitVehicle(true);
       // (La moto sin piloto cae y se arrastra como las demás: sim/vehiclePhysics.js MOTO_FALL.)
       startMotoFall(s);
+      // Y el piloto sale despedido y rueda por el piso (game/caidaJugador.js).
+      // (Con la velocidad de antes del golpe: la moto se frenó contra algo, el cuerpo sigue.)
+      this.caida.empezar(s, -(s.fallen || 0), { vx: prevVx * 0.7, vz: prevVz * 0.7 });
       this.combat.damagePlayer(crash.damage, null);
       return;
     }
@@ -1526,6 +1535,7 @@ export class Game {
       this.camRig.shake(0.25);
       this.exitVehicle(true);
       startMotoFall(s);
+      this.caida.empezar(s, 0);
       this.combat.damagePlayer(CRASH.wheelieFallDamage, null);
       return;
     }
@@ -1561,6 +1571,8 @@ export class Game {
         // Tirarse del vehículo en marcha (con daño); la moto se va al piso.
         this.exitVehicle(true);
         startMotoFall(s);
+        // Sale rodando por el piso (game/caidaJugador.js), de la moto o del carro.
+        this.caida.empezar(s, s.fallen ? -s.fallen : 0);
         this.combat.damagePlayer(Math.abs(s.forwardSpeed) * 1.2, null);
       }
     }
@@ -1674,6 +1686,7 @@ export class Game {
   }
 
   respawn() {
+    if (this.caida.activa) this.caida.terminar(true);
     this.transporte.reset(); // (nada de viajes a medias)
     this.embriaguez.t = 0; // (se le pasa del susto)
     this.embriaguez.nivel = 0;
