@@ -37,6 +37,15 @@ export const DEAD_ROLL = 1.5;
 export const DEAD_LEG_DROOP = 0.14;
 /** Muerto: patas tiesas, las delanteras hacia adelante y las traseras hacia atrás (rad). */
 export const DEAD_LEG_SPREAD = [0.35, 0.4];
+/**
+ * Andar (v3.18.2): en el paso que va hacia adelante cada pata se dobla en sus
+ * dos articulaciones (rad con la pata del todo recogida, corriendo; al paso un 70 %): adelante el codo y el
+ * carpo echan la mano para atrás; atrás la rodilla y el corvejón suben el pie
+ * por debajo. Al paso el cuerpo se mece de lado (roll, rad), corriendo el lomo
+ * se dobla (pitch, rad) y la cola se mueve con la zancada (stride, rad).
+ */
+export const GAIT = { front: [0.55, 1.25], back: [0.75, -1.05], roll: 0.035, pitch: 0.07, stride: 0.16, shrink: 0.08 };
+
 /** Cojera: cuánto menos se mueve la pata mala (0 igual, 1 nada) y cuánto se recoge (fracción del largo). */
 export const LIMP_SWING = 0.7;
 export const LIMP_LIFT = 0.22;
@@ -83,6 +92,8 @@ export const ANIMAL_SHAPES = {
       [0x2a2522, 0x55463a, COAT.liso],
     ],
     skin: 0x6e5048, nose: 0x161312, eye: 0x120d0a, belly: 0xe6d8bf, grain: [120, 120, 38],
+    // Articulaciones de las patas (animalModels.js): codo y carpo adelante, rodilla y corvejón atrás.
+    joints: { front: [[0.2, -0.018], [0.83, 0.004]], back: [[0.39, 0.04], [0.7, -0.045]] },
   },
   gato: {
     leg: 0.23, y: 0.25, len: 0.36, r: [0.058, 0.074], head: [0.054, 0.05, 0.056], snout: [0.026, 0.02, 0.022], ear: { size: 0.034, up: true },
@@ -99,6 +110,7 @@ export const ANIMAL_SHAPES = {
       [0xefe9df, 0xc77a38, COAT.manchas],
     ],
     skin: 0xd99a94, nose: 0xc98580, eye: 0x2a2a12, belly: 0xece4d6, grain: [180, 180, 60],
+    joints: { front: [[0.28, -0.012], [0.8, 0.002]], back: [[0.48, 0.012], [0.67, -0.03]] },
   },
   rata: {
     leg: 0.045, y: 0.048, len: 0.16, r: [0.036, 0.034], head: [0.024, 0.022, 0.038], snout: [0.013, 0.012, 0.02], ear: { size: 0.013, up: true, round: true },
@@ -111,6 +123,7 @@ export const ANIMAL_SHAPES = {
       [0x3f3934, 0x837b70, COAT.liso],
     ],
     skin: 0xd9a19a, nose: 0xe0a4a0, eye: 0x050404, belly: 0xa89e90, grain: [320, 320, 110],
+    joints: { front: [[0.35, 0], [0.75, 0]], back: [[0.45, 0], [0.72, 0]] },
   },
 };
 
@@ -308,7 +321,7 @@ export function animalGeometry(kind) {
     for (const k of [-1, 1]) {
       const x = k * rw * 0.55;
       const pivot = [x, s.leg, z];
-      const leg = new THREE.CylinderGeometry(ra, rb, s.leg, 8, 1);
+      const leg = new THREE.CylinderGeometry(ra, rb, s.leg, 8, 6);
       leg.translate(x, s.leg / 2, z);
       pieces.push(piece(leg, part, pivot, 0.94));
       if (part === BACK) pieces.push(piece(blob(x, s.leg * 0.86, z - ra * 0.3, ra * 1.9, s.leg * 0.32, ra * 2.6, 10, 6), part, pivot));
@@ -337,6 +350,10 @@ uniform vec4 uDeadLegs;
 uniform vec2 uLimp;
 uniform vec3 uShoulder;
 uniform float uLeg;
+uniform vec4 uJointF;
+uniform vec4 uJointZ;
+uniform vec4 uGaitLeg;
+uniform vec4 uGaitBody;
 varying vec3 vLocal;
 varying vec2 vSkin;
 varying float vPart;
@@ -345,6 +362,12 @@ varying vec4 vCoatB;
 vec3 rotX( vec3 v, float a ) { float c = cos( a ), s = sin( a ); return vec3( v.x, v.y * c - v.z * s, v.y * s + v.z * c ); }
 vec3 rotY( vec3 v, float a ) { float c = cos( a ), s = sin( a ); return vec3( v.x * c + v.z * s, v.y, -v.x * s + v.z * c ); }
 vec3 rotZ( vec3 v, float a ) { float c = cos( a ), s = sin( a ); return vec3( v.x * c - v.y * s, v.x * s + v.y * c, v.z ); }
+// Dobla lo que está por debajo de la articulación (a la fracción f del largo de la pata, en z) un ángulo a; suave en ±3 % del largo.
+vec3 bendLeg( vec3 v, float y0, float f, float z, float a ) {
+  vec3 j = vec3( 0.0, -f * uLeg, z );
+  float w = smoothstep( -( f - 0.03 ) * uLeg, -( f + 0.03 ) * uLeg, y0 );
+  return mix( v, j + rotX( v - j, a ), w );
+}
 // Muerto: lo que va de la caída (acelera, como al caerse) y para qué lado (+1 sobre su derecha).
 float deadFall() { float d = abs( aState.x ); return d * d; }
 float deadSide() { return aState.x < 0.0 ? -1.0 : 1.0; }`;
@@ -385,7 +408,15 @@ vCoatB = aCoatB;
     float kl = k * ( 1.0 - uLimp.x * bad );
     // La pata que va hacia adelante se recoge (levanta el pie); la de apoyo va estirada. Agazapado, todas se doblan.
     float lift = max( 0.0, -cos( a ) ) * min( 1.0, kl * 3.0 );
-    v.y *= ( 1.0 - crouch ) * ( 1.0 - 0.3 * lift ) * ( 1.0 - uLimp.y * bad );
+    // Las dos articulaciones se doblan (de abajo hacia arriba), corriendo más; la pata mala va recogida.
+    float bend = lift * ( 0.7 + 0.2 * trotW + 0.2 * runW ) + uLimp.y * bad * 1.5;
+    vec2 jf = front ? uJointF.xy : uJointF.zw;
+    vec2 jz = front ? uJointZ.xy : uJointZ.zw;
+    vec2 ja = front ? uGaitLeg.xy : uGaitLeg.zw;
+    float y0 = v.y;
+    v = bendLeg( v, y0, jf.y, jz.y, ja.y * bend );
+    v = bendLeg( v, y0, jf.x, jz.x, ja.x * bend );
+    v.y *= ( 1.0 - crouch ) * ( 1.0 - uGaitBody.w * lift ) * ( 1.0 - uLimp.y * bad * 0.5 );
     v = rotX( v, sin( a ) * kl );
     // Sentado: las traseras se recogen; echado: todas estiradas (adelante y atrás).
     if ( part > 3.5 ) v.y *= mix( 1.0, 0.42, sitW );
@@ -396,12 +427,21 @@ vCoatB = aCoatB;
     transformed = pivot + v;
   } else if ( part > 1.5 ) {
     // Cola: de lado a lado (rápido si está contento, despacio si no).
-    transformed = pivot + rotY( v, sin( uAnimalTime * ( 3.0 + wag * 8.0 ) + ph ) * ( 0.15 + wag * 0.45 ) * ( 1.0 - deadW ) );
+    // Andando, además se mece con la zancada.
+    float tw = sin( uAnimalTime * ( 3.0 + wag * 8.0 ) + ph ) * ( 0.15 + wag * 0.45 ) + sin( ph ) * uGaitBody.z * k;
+    transformed = pivot + rotY( v, tw * ( 1.0 - deadW ) );
   } else if ( part > 0.5 ) {
     // Cabeza: cabecea con el paso (más al paso que al trote), baja la nariz (olfatear) y mira a los lados.
     float bob = sin( ph * 2.0 ) * k * mix( 0.22, 0.07, trotW );
     v = rotX( v, bob + sitW * 0.42 + aLook.y );
     transformed = pivot + rotY( v, aLook.x );
+  }
+  // Al paso y al trote el cuerpo se mece de lado con cada apoyo; corriendo (o a saltos) el lomo cabecea.
+  {
+    vec3 c = vec3( 0.0, uLeg, 0.0 );
+    float roll = sin( ph ) * uGaitBody.x * k * ( 1.0 - runW );
+    float pitch = sin( ph + 0.6 ) * uGaitBody.y * k * runW;
+    transformed = c + rotX( rotZ( transformed - c, roll ), pitch );
   }
   // Sentado: el tronco (y lo que cuelga de él) gira hacia atrás sobre los hombros.
   if ( part < 2.5 || part > 3.5 ) transformed = uShoulder + rotX( transformed - uShoulder, -0.62 * sitW );
@@ -552,6 +592,10 @@ export class AnimalRenderer {
         uAnimalTime: this.uTime,
         uShoulder: { value: new THREE.Vector3(0, s.leg, s.len * 0.33) },
         uLeg: { value: s.leg },
+        uJointF: { value: new THREE.Vector4(s.joints.front[0][0], s.joints.front[1][0], s.joints.back[0][0], s.joints.back[1][0]) },
+        uJointZ: { value: new THREE.Vector4(s.joints.front[0][1], s.joints.front[1][1], s.joints.back[0][1], s.joints.back[1][1]) },
+        uGaitLeg: { value: new THREE.Vector4(GAIT.front[0], GAIT.front[1], GAIT.back[0], GAIT.back[1]) },
+        uGaitBody: { value: new THREE.Vector4(GAIT.roll, GAIT.pitch, GAIT.stride, GAIT.shrink) },
         uDead: { value: new THREE.Vector2(s.y, s.r[0]) }, // muerto: alto del lomo de pie y del costado en el piso
         uDeadLegs: { value: new THREE.Vector4(DEAD_LEG_SPREAD[0], DEAD_LEG_SPREAD[1], DEAD_LEG_DROOP, DEAD_ROLL) },
         uLimp: { value: new THREE.Vector2(LIMP_SWING, LIMP_LIFT) },
