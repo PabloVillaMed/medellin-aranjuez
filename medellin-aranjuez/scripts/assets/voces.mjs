@@ -2,7 +2,9 @@
 // (Resemble AI, MIT; TTS neuronal local, sin servicios en la nube), clonando
 // voces reales de hablantes colombianos del corpus OpenSLR 72 (CC BY-SA 4.0).
 // Reproducible: `node scripts/assets/voces.mjs`
-// (opciones: --force rehace todo; --only=saludo,charla solo esas categorías).
+// (opciones: --force rehace todo; --only=saludo,charla solo esas categorías;
+// --faltantes solo las que no tienen audio o están marcadas `sinVoz`, sin
+// tocar las demás ni necesitar su caché).
 //
 // Texto: src/game/dialogueLines.js (el mismo módulo que usa el juego para los
 // subtítulos). Reparto: CAST (qué hablante de OpenSLR 72 hace cada voz y con
@@ -167,6 +169,15 @@ const RESEED = {
 const args = process.argv.slice(2);
 const FORCE = args.includes('--force');
 const ONLY = args.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+const FALTANTES = args.includes('--faltantes');
+/** Duraciones del manifiesto que ya está publicado (para no perderlas sin la caché). */
+const manifiestoViejo = (dir) => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).files ?? {};
+  } catch {
+    return {};
+  }
+};
 
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 const rel = (p) => path.relative(ROOT, p);
@@ -192,7 +203,8 @@ function setupPython() {
     console.log(`Instalando torch ${TORCH_VERSION} (CPU), chatterbox-tts ${CHATTERBOX_VERSION} e imageio-ffmpeg…`);
     const pip = (a) => run(py, ['-m', 'pip', 'install', '-q', ...a], { stdio: 'inherit' });
     // torch de CPU primero: evita bajar los ~3 GB de CUDA.
-    pip([`torch==${TORCH_VERSION}`, `torchaudio==${TORCH_VERSION}`, '--index-url', 'https://download.pytorch.org/whl/cpu']);
+    // VOCES_TORCH_INDEX: otro índice de torch (p. ej. .../whl/cu124 para GPU con VOCES_DEVICE=cuda).
+    pip([`torch==${TORCH_VERSION}`, `torchaudio==${TORCH_VERSION}`, '--index-url', process.env.VOCES_TORCH_INDEX || 'https://download.pytorch.org/whl/cpu']);
     pip([`chatterbox-tts==${CHATTERBOX_VERSION}`, 'imageio-ffmpeg']);
   }
   return py;
@@ -447,6 +459,17 @@ async function main() {
     }
   }
 
+  // Con --faltantes: solo las que no tienen archivo o cuyo texto cambió (sinVoz).
+  if (FALTANTES) {
+    const falta = (it) => !fs.existsSync(it.file) || !!it.line.sinVoz;
+    for (const arr of [items, storyItems]) {
+      const keep = arr.filter(falta);
+      arr.length = 0;
+      arr.push(...keep);
+    }
+    console.log(`Faltantes: ${items.length} audios (${storyItems.length} de la historia)`);
+  }
+
   // 2) Síntesis (solo lo que no está en caché).
   const stampsFile = path.join(CACHE, 'stamps.json');
   const stamps = fs.existsSync(stampsFile) ? JSON.parse(fs.readFileSync(stampsFile, 'utf8')) : {};
@@ -482,18 +505,28 @@ async function main() {
 
   // Manifiesto de la historia (duración de cada línea).
   if (storyItems.length) {
+    const viejo = manifiestoViejo(OUT_STORY);
     const files = {};
-    for (const it of storyItems) if (stamps[it.name] && fs.existsSync(it.file)) files[it.line.id] = stamps[it.name].seconds;
+    for (const line of STORY_LINES) {
+      const it = storyItems.find((q) => q.line === line);
+      if (it && stamps[it.name] && fs.existsSync(it.file)) files[line.id] = stamps[it.name].seconds;
+      else if (viejo[line.id] && fs.existsSync(path.join(OUT_STORY, `${line.id}.ogg`))) files[line.id] = viejo[line.id];
+    }
     fs.writeFileSync(path.join(OUT_STORY, 'manifest.json'), `${JSON.stringify({ version: VERSION, engine: `chatterbox-tts ${CHATTERBOX_VERSION} (OpenSLR 72)`, codec: `opus ${BITRATE}`, files })}\n`);
-    console.log(`Historia: ${Object.keys(files).length}/${storyItems.length} líneas`);
+    console.log(`Historia: ${Object.keys(files).length}/${STORY_LINES.length} líneas`);
   }
 
   // 4) Limpieza de archivos que ya no corresponden a ninguna línea y manifiesto.
   const wanted = new Set();
   for (const line of LINES) for (const vid of line.voices) wanted.add(`${line.id}-${vid}`);
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.ogg') && !wanted.has(f.slice(0, -4))) fs.rmSync(path.join(OUT, f));
+  const viejoCalle = manifiestoViejo(OUT);
   const files = {};
-  for (const name of [...wanted].sort()) if (stamps[name] && fs.existsSync(path.join(OUT, `${name}.ogg`))) files[name] = stamps[name].seconds;
+  for (const name of [...wanted].sort()) {
+    if (!fs.existsSync(path.join(OUT, `${name}.ogg`))) continue;
+    if (stamps[name]) files[name] = stamps[name].seconds;
+    else if (viejoCalle[name]) files[name] = viejoCalle[name];
+  }
   const manifest = { version: VERSION, engine: `chatterbox-tts ${CHATTERBOX_VERSION} (OpenSLR 72)`, codec: `opus ${BITRATE}`, files };
   fs.writeFileSync(path.join(OUT, 'manifest.json'), `${JSON.stringify(manifest)}\n`);
 
@@ -515,7 +548,7 @@ async function main() {
       secs.push([files[name], name]);
       bytes += fs.statSync(path.join(OUT, `${name}.ogg`)).size;
       if (files[name] < 0.35) warnings.push(`${name}: muy corto (${files[name]} s)`);
-      if (stamps[name].tailCut) warnings.push(`${name}: posible final cortado`);
+      if (stamps[name]?.tailCut) warnings.push(`${name}: posible final cortado`);
     }
   }
   console.table(Object.fromEntries(Object.entries(byCat).map(([k, v]) => [k, { ...v, seconds: +v.seconds.toFixed(1) }])));

@@ -76,7 +76,7 @@ export const STORY_LINES = [
   { id: 'marta-01', who: 'marta', text: 'Esta es la planilla de la junta. Si juntamos firmas, la Curaduría tiene que oír al barrio antes de dar cualquier licencia.' },
   { id: 'marta-02', who: 'marta', text: '¡Cuatrocientas firmas! Con esto, Altavista no puede decir que el barrio quiere vender.', style: 'emocion' },
   { id: 'cap2-fin-01', who: 'rosa', text: 'Mijo, vino Don Faber: dice que el Mono Arcila se puso bravísimo con lo de las firmas.' },
-  { id: 'cap2-fin-02', who: 'santi', text: 'Que se ponga como quiera, abuela. La 92 no se vende.', style: 'emocion' },
+  { id: 'cap2-fin-02', who: 'santi', text: 'Que se ponga como quiera, abuela. La 92 no se vende.', tts: 'Que se ponga como quiera, abuela. La noventa y dos no se vende.', style: 'emocion' },
   { id: 'cap2-fin-03', who: 'rosa', text: 'Ay, Santiago… cuídese, que ese señor no juega limpio.', style: 'calmo' },
 
   // ---------------------------------------------------------------- capítulo 3

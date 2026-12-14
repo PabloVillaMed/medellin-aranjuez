@@ -11,7 +11,7 @@
 #       Escribe cada `out` como WAV mono 16 bits a 24 kHz e imprime una línea
 #       JSON por trabajo. Prepara el condicionamiento una vez por (ref, exag.).
 #
-# Hilos de CPU: VOCES_THREADS (por defecto, todos).
+# Hilos de CPU: VOCES_THREADS (por defecto, todos). VOCES_DEVICE=cuda usa la GPU.
 
 import json
 import os
@@ -72,7 +72,7 @@ def synth(jobs):
     torch.set_num_threads(int(os.environ.get("VOCES_THREADS", os.cpu_count() or 4)))
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
-    model = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
+    model = ChatterboxMultilingualTTS.from_pretrained(device=os.environ.get("VOCES_DEVICE", "cpu"))
     sr = model.sr
     # Agrupar por referencia y exageración: el condicionamiento es lo caro.
     jobs = sorted(jobs, key=lambda j: (j["ref"], j["exaggeration"]))
@@ -95,7 +95,7 @@ def synth(jobs):
                 cfg_weight=j["cfg"],
                 temperature=j["temperature"],
             )
-            x = wav.squeeze(0).numpy().astype(np.float32)
+            x = wav.squeeze(0).detach().cpu().numpy().astype(np.float32)
             d = len(x) / sr
             ok = expect * 0.45 < d < expect * 2.2 + 0.8 and not tail_cut(x, sr)
             score = abs(np.log(max(d, 0.05) / expect))
