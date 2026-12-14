@@ -13,6 +13,7 @@ import { facadeMaterial, hasPhotoTextures, photoMaterial } from './photoMaterial
 import { GEO_REF, riverX, urbanAmount } from '../sim/geography.js';
 import { albedoAt } from './horizon.js';
 import { makeRng } from '../sim/rng.js';
+import { RIO, construirRio } from './rioMedellin.js';
 import { GRID, MAPA, MAP_MAX_X, MAP_MAX_Z, MAP_MIN_X, MAP_MIN_Z, RIVER, alturaVia, backdropHeight, deckAt, onRoad, terrainHeight } from '../sim/terrain.js';
 import { buildViaductoMesh } from './viaducto.js';
 import { faceFrame } from '../sim/facades.js';
@@ -610,11 +611,13 @@ export class CityRenderer {
       const a1 = riverX(z + 40);
       const y0 = backdropHeight(a0, z) + 1.2;
       const y1 = backdropHeight(a1, z + 40) + 1.2;
-      const v0 = z / 46;
-      const v1 = (z + 40) / 46;
-      rg.quad([a0 - 23, y0, z], [a1 - 23, y1, z + 40], [a1 + 23, y1, z + 40], [a0 + 23, y0, z], [0, 1, 0], [[0, v0], [0, v1], [1, v1], [1, v0]]);
+      const v0 = -z / RIO.tex;
+      const v1 = -(z + 40) / RIO.tex;
+      const u0 = -23 / RIO.tex;
+      const u1 = 23 / RIO.tex;
+      rg.quad([a0 - 23, y0, z], [a1 - 23, y1, z + 40], [a1 + 23, y1, z + 40], [a0 + 23, y0, z], [0, 1, 0], [[u0, v0], [u0, v1], [u1, v1], [u1, v0]]);
     }
-    const river = new THREE.Mesh(rg.build(), this.materials.water);
+    const river = new THREE.Mesh(rg.build(), this.materials.rioAgua ?? this.materials.water);
     river.name = 'rio';
     river.receiveShadow = false;
     this.root.add(river);
@@ -876,18 +879,9 @@ export class CityRenderer {
   // ---------------------------------------------------------------- agua
   _water() {
     const water = new GeoBuilder();
-    const bank = new GeoBuilder();
     const stone = new GeoBuilder();
-    if (RIVER.pts.length > 1) {
-      // Canal del río Medellín: taludes de concreto y lámina de agua (terreno.js cava el cauce).
-      const hw = RIVER.half;
-      ribbon(water, RIVER.pts, -hw - 1, hw + 1, (x, z) => backdropHeight(x, z) - RIVER.depth + 1.3, { step: 6, across: 4, uv: (s, o) => [o / 12, s / 12] });
-      for (const sgn of [-1, 1]) {
-        const o0 = sgn > 0 ? hw - 0.5 : -hw - RIVER.bank - 0.3;
-        const o1 = sgn > 0 ? hw + RIVER.bank + 0.3 : -hw + 0.5;
-        ribbon(bank, RIVER.pts, o0, o1, (x, z) => terrainHeight(x, z) + 0.22, { step: 5, across: 3, uv: (s, o) => [o / 3, s / 3], color: [0.78, 0.76, 0.72] });
-      }
-    }
+    // Río Medellín: canal, agua que corre, baranda y bancos (render/rioMedellin.js).
+    this.rio = construirRio(this);
     // Quebradas a cielo abierto: cauce angosto entre muros de piedra.
     const thw = lastValue(terrainHeight); // el fin de un tramo es el comienzo del siguiente
     for (const w of this.city.water) {
@@ -921,7 +915,6 @@ export class CityRenderer {
       }
     }
     this._mesh(water.build(), this.materials.water, { cast: false, name: 'agua' }).receiveShadow = false;
-    this._mesh(bank.build(), this.materials.concrete, { cast: false, name: 'orillas' });
     this._mesh(stone.build(), this.materials.stone ?? this.materials.concrete, { name: 'muros-quebrada' });
   }
 
@@ -1568,6 +1561,7 @@ export class CityRenderer {
     if (this.lampGlow) this.lampGlow.opacity = 0.55 * nightFactor;
     if (this.cityLights) this.cityLights.material.opacity = Math.min(1, nightFactor * 1.3);
     this.metro?.update(dt);
+    this.rio?.update(dt);
   }
 }
 
