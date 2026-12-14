@@ -12,7 +12,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assets } from '../../src/render/assets.js';
-import { VehicleView } from '../../src/render/vehicleMesh.js';
+import { VehicleView, ejeRueda } from '../../src/render/vehicleMesh.js';
+import { sinTexturas } from './glbSinTexturas.js';
 import { VEHICLE_VARIANTS } from '../../src/sim/vehicleVariants.js';
 import { createVehicleState, stepVehicle } from '../../src/sim/vehiclePhysics.js';
 import { RoadGraph, autopilot, lanePoint } from '../../src/sim/roadNav.js';
@@ -160,9 +161,11 @@ describe('dirección del tráfico al girar en un cruce', () => {
   }
 });
 
-// Modelos sin texturas (en Node no hay con qué decodificar las WebP): el
-// clásico (ruedas del modelo corridas a un lado), una camioneta y un hatchback.
-const CARROS = ['clasico', 'suv_mediana', 'hatch_compacto'];
+// Todos los carros, taxis, la patrulla y los buses (v3.25.0; antes solo el
+// clásico, una camioneta y un hatchback), cargados sin texturas.
+const CARROS = Object.keys(VEHICLE_VARIANTS).filter((id) => VEHICLE_VARIANTS[id].type !== 'moto');
+const noop = new Proxy(function () {}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'canvas' ? {} : noop), apply: () => noop, set: () => true });
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => noop, style: {} }) };
 
 describe('la rueda de adelante vira en su pivote y rueda sobre su propio eje', () => {
   beforeAll(async () => {
@@ -171,8 +174,7 @@ describe('la rueda de adelante vira en su pivote y rueda sobre su propio eje', (
     loader.setMeshoptDecoder(MeshoptDecoder);
     for (const id of CARROS) {
       const model = VEHICLE_VARIANTS[id].model;
-      const buf = fs.readFileSync(path.resolve('public/models/vehiculos', `${model}.glb`));
-      const gltf = await new Promise((res, rej) => loader.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', res, rej));
+      const gltf = await loader.parseAsync(sinTexturas(path.resolve('public/models/vehiculos', `${model}.glb`)), '');
       assets.items.set(`vehiculos/${model}`, gltf);
     }
   });
@@ -214,6 +216,26 @@ describe('la rueda de adelante vira en su pivote y rueda sobre su propio eje', (
           if (!ref.has(spin)) ref.set(spin, m.eje.clone());
           expect(m.eje.distanceTo(ref.get(spin)), 'el eje se mueve al rodar').toBeLessThan(1e-6);
         }
+      }
+    }
+  });
+
+  // v3.25.0: el sedán moderno, el clásico, el hatch compacto y la van traían
+  // la rueda de adelante virada en el modelo (15° a 30°): rodando sobre X se
+  // bamboleaba aunque la dirección estuviera en cero.
+  it.each(CARROS)('%s: el disco de cada rueda queda derecho sobre su eje (no se bambolea al rodar) y sin timón no vira', (id) => {
+    const view = vista(id);
+    const v = createVehicleState(VEHICLE_VARIANTS[id].type, 0, 0, 0, () => 0, id);
+    v.steer = 0;
+    for (const giro of [0, 1.3, 2.9]) {
+      v.wheelSpin = giro;
+      view.sync(v, 1 / 60, 0);
+      view.group.updateMatrixWorld(true);
+      for (const spin of view.wheels) {
+        // En el marco del eje que no rueda (el pivote de la dirección o la carrocería).
+        const r = ejeRueda(spin, spin.parent);
+        expect(THREE.MathUtils.radToDeg(r.angulo), `${id} giro ${giro}`).toBeLessThan(0.6);
+        expect(medir(view, spin).yaw).toBeCloseTo(0, 6);
       }
     }
   });
