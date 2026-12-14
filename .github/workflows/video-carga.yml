@@ -1,0 +1,50 @@
+name: Video de la pantalla de carga
+
+# Graba el fondo del menú (la ciudad en movimiento) cuadro por cuadro con
+# scripts/assets/video-carga.mjs y sube public/carga/menu.* como artefacto
+# para copiarlo al repositorio. Solo corre a mano (Actions → Run workflow).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [carga-video]
+    paths:
+      - '.github/workflows/video-carga.yml'
+      - 'medellin-aranjuez/scripts/assets/video-carga.mjs'
+
+concurrency:
+  group: video-carga-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: medellin-aranjuez
+
+jobs:
+  grabar:
+    name: Grabar el video
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: medellin-aranjuez/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npx playwright install --with-deps chromium
+      - run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+      - run: npm run build
+      - run: node scripts/assets/video-carga.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-carga
+          path: |
+            medellin-aranjuez/public/carga/menu.webm
+            medellin-aranjuez/public/carga/menu.mp4
+            medellin-aranjuez/public/carga/menu.webp
+            medellin-aranjuez/public/carga/menu.json
+          retention-days: 2
