@@ -585,7 +585,9 @@ export class World {
     const s = v.state;
     if (b.ultima && dist2D(s.x, s.z, b.ultima.x, b.ultima.z) > BUS.olvido) b.ultima = null;
     const metro = v.ruta.variante === 'metroplus';
-    const paradas = paradasRuta(this.city, this.graph, v.ruta);
+    // (La mano alzada del jugador para la ruta como un paradero; el Metroplús solo para en sus estaciones.)
+    const tp = this.game.transporte;
+    const paradas = tp && !metro ? tp.paradasCon(paradasRuta(this.city, this.graph, v.ruta)) : paradasRuta(this.city, this.graph, v.ruta);
     // El Metroplús se arrima a la plataforma al llegar y vuelve a su carril al salir.
     if (metro) b.muelle = muelleAdelante(s, paradas);
     if (b.espera > 0) {
@@ -672,6 +674,8 @@ export class World {
         const opts = apOpts;
         opts.cruise = v.fugitivo ? v.cruise : v.panic > 0 ? 17 : v.cruise; // (el que huye en una misión va a su ritmo)
         opts.blockedAhead = v.bus && !nav ? this._paradaBus(v, blocked, dt) : blocked;
+        // El taxi que pidió el jugador (o que lo lleva) para donde toca (game/transporte.js).
+        if (v.taxiDe && !nav) opts.blockedAhead = v.taxiDe.frenoTaxi(v, opts.blockedAhead);
         opts.muelle = !nav ? (v.bus?.muelle ?? null) : null;
         // Al final del carril del Metroplús (la ruta sigue fuera del mapa): sale
         // y vuelve a entrar subiendo si nadie lo ve; si no, espera en la punta.

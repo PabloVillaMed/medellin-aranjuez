@@ -341,18 +341,20 @@ export function sidewalkRing(city, step = RING_STEP, inBlock = blockTester(city)
       // la calzada se come el borde): el primer paso de 0,1 m que pisa calzada.
       // Se prueba de a cinco pasos y se afina en el tramo donde aparece (la
       // calzada no tiene islas de menos de medio metro): ~5 consultas en vez de 20.
-      for (let c = 4; c < OUT_STEPS.length + 4; c += 5) {
-        const k = Math.min(c, OUT_STEPS.length - 1);
-        if (!onRoad(a.x - a.nx * OUT_STEPS[k], a.z - a.nz * OUT_STEPS[k])) continue;
-        let first = k;
-        for (let f = c - 4; f < k; f++) {
-          if (!onRoad(a.x - a.nx * OUT_STEPS[f], a.z - a.nz * OUT_STEPS[f])) continue;
-          first = f;
-          break;
-        }
-        a.out = Math.max(0, OUT_STEPS[first] - 0.15);
-        break;
-      }
+      a.out = outDesde(a.x, a.z, a.nx, a.nz);
+    }
+    // Y a mitad de cada tramo (v3.23.0): donde el sardinel no va recto entre
+    // dos nodos, la calzada se metía más que en ninguno de los dos.
+    for (let i = n0; i < n0 + n; i++) {
+      const a = nodes[i];
+      const q = nodes[a.next];
+      const mx = a.nx + q.nx;
+      const mz = a.nz + q.nz;
+      const l = Math.hypot(mx, mz);
+      if (l < 1e-6) continue;
+      const m = outDesde((a.x + q.x) / 2, (a.z + q.z) / 2, mx / l, mz / l);
+      if (m < a.out) a.out = m;
+      if (m < q.out) q.out = m;
     }
     // (El giro de cada nodo va aparte: borrar una propiedad deja los objetos lentos.)
     const turn = new Float64Array(n);
@@ -381,6 +383,26 @@ export function sidewalkRing(city, step = RING_STEP, inBlock = blockTester(city)
   rodearEstaciones(city, nodes);
   linkCrossings(nodes, inBlock);
   return nodes;
+}
+
+/**
+ * Hasta dónde hacia la calle (−n) sigue siendo andén desde (x, z): el primer
+ * paso de 0,1 m que pisa calzada. Se prueba de a cinco pasos y se afina en el
+ * tramo donde aparece (la calzada no tiene islas de menos de medio metro).
+ */
+function outDesde(x, z, nx, nz) {
+  for (let c = 4; c < OUT_STEPS.length + 4; c += 5) {
+    const k = Math.min(c, OUT_STEPS.length - 1);
+    if (!onRoad(x - nx * OUT_STEPS[k], z - nz * OUT_STEPS[k])) continue;
+    let first = k;
+    for (let f = c - 4; f < k; f++) {
+      if (!onRoad(x - nx * OUT_STEPS[f], z - nz * OUT_STEPS[f])) continue;
+      first = f;
+      break;
+    }
+    return Math.max(0, OUT_STEPS[first] - 0.15);
+  }
+  return RING_STREET_EDGE;
 }
 
 /**
