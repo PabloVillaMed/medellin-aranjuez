@@ -192,7 +192,7 @@ document.body.addEventListener('click', (e) => {
       if ($('menu').classList.contains('leaving')) break;
       // Se recupera y se guarda en el mismo paso (sin esperar al fundido), así
       // ni otra partida escogida en el fundido ni otra pestaña quedan en medio.
-      const rec = recoverSave();
+      const rec = recoverSave(game.savesBlocked);
       if (!rec) break;
       // (Una versión más nueva ya guardó en otra pestaña: esta deja de guardar.)
       if (!rec.ok) game._blockSaves();
